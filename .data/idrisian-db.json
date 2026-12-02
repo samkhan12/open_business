@@ -1,0 +1,187 @@
+{
+  "profiles": [
+    {
+      "id": "prof-aarav",
+      "clientName": "Aarav Kulkarni",
+      "phone": "+91 98204 11290",
+      "gender": "men",
+      "unit": "in",
+      "source": "centre",
+      "fitPreference": "Tailored Classic",
+      "measurements": {
+        "neck": 15.75,
+        "chest": 41,
+        "waist": 34.5,
+        "hip": 40.5,
+        "shoulder": 18.25,
+        "sleeve": 25.25,
+        "jacketLength": 29.5,
+        "outseam": 41.5,
+        "inseam": 31,
+        "thigh": 24
+      },
+      "notes": "Slightly sloped right shoulder (-0.25 in pad compensation). Prefers 1.75 in trouser turn-up.",
+      "updatedAt": "2026-11-22T10:30:00.000Z"
+    },
+    {
+      "id": "prof-meera",
+      "clientName": "Meera Nair",
+      "phone": "+91 98450 77312",
+      "gender": "women",
+      "unit": "in",
+      "source": "in-house",
+      "fitPreference": "Tailored Classic",
+      "measurements": {
+        "chest": 36,
+        "waist": 29,
+        "hip": 38.5,
+        "shoulder": 15,
+        "sleeve": 22.5,
+        "jacketLength": 25.5,
+        "outseam": 39.5,
+        "inseam": 29.5,
+        "armhole": 15.5,
+        "frontNeckDepth": 7,
+        "backNeckDepth": 8.5,
+        "apexToApex": 7.25
+      },
+      "notes": "Measured at residence by female specialist. Princess seam allowance +0.5 in ease on blazer.",
+      "updatedAt": "2026-11-24T15:15:00.000Z"
+    }
+  ],
+  "appointments": [
+    {
+      "id": "appt-101",
+      "bookingRef": "HM-2084",
+      "mode": "online-home",
+      "clientName": "Rhea Deshmukh",
+      "phone": "+91 98192 44018",
+      "email": "rhea.deshmukh@example.com",
+      "address": "Gomti Nagar Extension, Sector 4, Lucknow",
+      "preferredDate": "2026-11-30",
+      "timeSlot": "12:00 PM – 01:30 PM",
+      "gender": "women",
+      "tailorPreference": "female-specialist",
+      "garmentsInterested": [
+        "Tailored Blazer & Pant Set",
+        "Designer Saree Blouse / Choli"
+      ],
+      "notes": "Bring Loro Piana Ivory Wool & Emerald Mulberry Silk swatch books.",
+      "status": "Scheduled",
+      "recipientEmail": "khansamuel678@gmail.com",
+      "createdAt": "2026-11-27T09:00:00.000Z"
+    },
+    {
+      "id": "appt-102",
+      "bookingRef": "CT-1049",
+      "mode": "offline-centre",
+      "clientName": "Vikramaditya Sen",
+      "phone": "+91 98301 66210",
+      "email": "vikram.sen@example.com",
+      "centreBranch": "Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021",
+      "preferredDate": "2026-11-29",
+      "timeSlot": "03:00 PM – 04:30 PM",
+      "gender": "men",
+      "tailorPreference": "master-cutter",
+      "garmentsInterested": [
+        "Three-Piece Bespoke Suit",
+        "Bespoke Dress Shirt"
+      ],
+      "notes": "Walk-in fabric inspection for ceremonial Barathea suit length.",
+      "status": "Measured",
+      "recipientEmail": "khansamuel678@gmail.com",
+      "createdAt": "2026-11-26T14:20:00.000Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord-501",
+      "orderNumber": "SB-26-4091",
+      "mode": "offline-centre",
+      "clientName": "Aarav Kulkarni",
+      "phone": "+91 98204 11290",
+      "email": "aarav.k@example.com",
+      "address": "Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021 (In-Centre Collection)",
+      "centreBranch": "Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021",
+      "paymentMethod": "Confirm at Centre",
+      "items": [
+        {
+          "id": "item-seed-1",
+          "kind": "tailoring",
+          "garmentId": "men-2pc-suit",
+          "garmentName": "Two-Piece Bespoke Suit",
+          "gender": "men",
+          "fabricSource": "vault",
+          "fabricId": "fab-vbc-navy",
+          "fabricName": "Vitale Barberis Super 130s Midnight Worsted (SB-SUIT-01)",
+          "fabricMeters": 3.3,
+          "styleSelections": {
+            "lapel": "Notch Lapel (8.5cm)",
+            "buttons": "2-Button Single-Breasted",
+            "trouser": "Flat Front · Side Tabs",
+            "canvas": "Full Floating Canvas"
+          },
+          "customStyleDetails": [
+            {
+              "category": "Button Material",
+              "value": "Horn Charcoal 4-Hole"
+            },
+            {
+              "category": "Lining Color / Fabric",
+              "value": "Deep Emerald Bemberg"
+            }
+          ],
+          "monogram": "A.K.",
+          "measurementMethod": "offline-centre",
+          "measurementProfileId": "prof-aarav",
+          "measurementProfileName": "Aarav Kulkarni",
+          "centreBranch": "Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021"
+        }
+      ],
+      "subtotal": 0,
+      "fittingFee": 0,
+      "total": 0,
+      "status": "Cutting & Stitching",
+      "recipientEmail": "khansamuel678@gmail.com",
+      "createdAt": "2026-11-23T11:45:00.000Z"
+    },
+    {
+      "id": "ord-502",
+      "orderNumber": "SB-26-4098",
+      "mode": "online-home",
+      "clientName": "Meera Nair",
+      "phone": "+91 98450 77312",
+      "email": "meera.nair@example.com",
+      "address": "Hazratganj, Butler Road, Lucknow 226001",
+      "paymentMethod": "Confirm on Call / Email",
+      "items": [
+        {
+          "id": "item-seed-2",
+          "kind": "tailoring",
+          "garmentId": "women-coat-blazer",
+          "garmentName": "Women’s Tailored Coat & Blazer",
+          "gender": "women",
+          "fabricSource": "vault",
+          "fabricId": "fab-ivory-crepe-wool",
+          "fabricName": "Loro Piana Ivory Double-Faced Wool & Silk (SB-WOM-01)",
+          "fabricMeters": 2.2,
+          "styleSelections": {
+            "blazerCut": "Waist-Cinched Single Btn",
+            "lapel": "Sleek Peak Lapel",
+            "lining": "Pure Silk Satin"
+          },
+          "measurementMethod": "online-in-house",
+          "measurementProfileId": "prof-meera",
+          "measurementProfileName": "Meera Nair",
+          "tailorPreference": "female-specialist"
+        }
+      ],
+      "subtotal": 0,
+      "fittingFee": 0,
+      "total": 0,
+      "status": "In-House Measurement Scheduled",
+      "recipientEmail": "khansamuel678@gmail.com",
+      "createdAt": "2026-11-25T16:10:00.000Z"
+    }
+  ]
+}
