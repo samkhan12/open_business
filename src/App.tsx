@@ -354,12 +354,12 @@ export function App() {
       body: JSON.stringify({ ...payload, items: cart }),
     });
     if (!res.ok) {
-      const err = (await res.json()) as { error?: string };
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(err.error || 'Failed to place request');
     }
     const data = (await res.json()) as { order: OrderRecord };
     setCart([]);
-    await fetchAtelierState();
+    await fetchAtelierState().catch(() => {});
     return data.order;
   };
 
@@ -393,11 +393,11 @@ export function App() {
       }),
     });
     if (!res.ok) {
-      const err = (await res.json()) as { error?: string };
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(err.error || 'Failed to submit tailoring request');
     }
     const data = (await res.json()) as { order: OrderRecord };
-    await fetchAtelierState();
+    await fetchAtelierState().catch(() => {});
     return data.order;
   };
 
