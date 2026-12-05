@@ -10,6 +10,8 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: #F5F3F0;
+    color: #141916;
   }
 
   .font-display {
@@ -21,9 +23,116 @@
     font-variant-numeric: tabular-nums;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
+  :focus-visible {
+    outline: 2px solid #C5A572;
+    outline-offset: 2px;
   }
 }
+
+@keyframes hero-atelier-breathe {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.022) translate3d(0, -4px, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes atelier-sheen-sweep {
+  0% {
+    opacity: 0.28;
+    transform: translate3d(-6%, 0, 0);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translate3d(6%, 0, 0);
+  }
+  100% {
+    opacity: 0.28;
+    transform: translate3d(-6%, 0, 0);
+  }
+}
+
+@keyframes hero-reveal-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-hero-kenburns {
+  animation: hero-atelier-breathe 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-atelier-sheen {
+  animation: atelier-sheen-sweep 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-hero-reveal {
+  animation: hero-reveal-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-reveal-delay-1 {
+  animation: hero-reveal-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.animate-hero-reveal-delay-2 {
+  animation: hero-reveal-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+.animate-hero-reveal-delay-3 {
+  animation: hero-reveal-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+}
+
+.nav-link-editorial {
+  position: relative;
+}
+
+.nav-link-editorial::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background-color: #C5A572;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-link-editorial:hover::after,
+.nav-link-editorial:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-hero-kenburns,
+  .animate-atelier-sheen,
+  .animate-hero-reveal,
+  .animate-hero-reveal-delay-1,
+  .animate-hero-reveal-delay-2,
+  .animate-hero-reveal-delay-3 {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .nav-link-editorial::after {
+    transition: none;
+  }
+}
+

@@ -15,11 +15,11 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 ];
 
 export interface TranslationBundle {
-  navCloths: string;
+  navMen: string;
+  navWomen: string;
+  navKids: string;
   navTailoring: string;
-  navSizes: string;
   navVisit: string;
-  navHelp: string;
   bagLabel: string;
 
   languageLabel: string;
@@ -50,6 +50,7 @@ export interface TranslationBundle {
   stylesAvailableLabel: string;
   customizeMenBtn: string;
   customizeWomenBtn: string;
+  customizeKidsBtn: string;
 
   styleGuideEyebrow: string;
   styleGuideTitle: string;
@@ -59,6 +60,7 @@ export interface TranslationBundle {
   fabricIndexTitle: string;
   mensFabricsTab: string;
   womensFabricsTab: string;
+  kidsFabricsTab: string;
 
   sampleVaultEyebrow: string;
   sampleVaultTitle: string;
@@ -77,10 +79,12 @@ export interface TranslationBundle {
   studioDesc: string;
   mensCustomTab: string;
   womensCustomTab: string;
+  kidsCustomTab: string;
   step1Title: string;
   step2Title: string;
   step3Title: string;
   step4Title: string;
+  step5Title: string;
   visualRefTitle: string;
   addCustomStyleTitle: string;
   addStyleBtn: string;
@@ -124,18 +128,18 @@ export interface TranslationBundle {
 }
 
 const EN: TranslationBundle = {
-  navCloths: 'Cloths & Styles',
+  navMen: 'Mens',
+  navWomen: 'Womens',
+  navKids: 'Kids',
   navTailoring: 'Custom Stitch',
-  navSizes: 'Saved Sizes',
   navVisit: 'Book Visit',
-  navHelp: 'FAQs',
   bagLabel: 'Bag',
 
   languageLabel: 'Language',
-  heroEyebrow: 'Cloth Shop & Custom Tailoring · For Men & Women',
-  heroTitle: 'Quality Cloths & Custom Tailoring — At Our Shop or Your Home',
+  heroEyebrow: 'Cloth Shop & Custom Tailoring · Men, Women & Kids',
+  heroTitle: 'Bespoke Tailoring & Fine Cloths — Crafted to Your Exact Fit',
   heroSubtitle:
-    'Pick soft cotton shirt cloth, smooth pant cloth, 3.5-meter suit packs, or festive silk. Get custom-stitched shirts, pants, coats, suits, sherwanis, kurtis, blouses, and dresses with easy home measurement or a visit to our Lucknow shop.',
+    'Fine cottons, suiting & festive silks — custom stitched at our Lucknow shop or measured at home.',
   serviceModeTitle: 'How would you like to get measured?',
   homeVisitBtn: 'Home Visit (We Come to You)',
   shopVisitBtn: 'Visit Our Shop (Lucknow)',
@@ -155,7 +159,7 @@ const EN: TranslationBundle = {
   pillar4Title: 'Simple Home or Shop Measure',
   pillar4Body: 'Book a tailor at your doorstep online, or walk straight into our Lucknow tailoring centre.',
 
-  clothSectionEyebrow: '01. Cloths & Easy Style Categories',
+  clothSectionEyebrow: '02. Cloths & Easy Style Categories',
   clothSectionTitle: 'Shirts, Pants, Suits & Ethnic Collections',
   clothSectionDesc:
     'Browse our four main cloth and stitching groups for men and women. Photos show cloth samples and styles only (no prices on photos).',
@@ -163,6 +167,7 @@ const EN: TranslationBundle = {
   stylesAvailableLabel: 'Popular Styles:',
   customizeMenBtn: 'Design for Men',
   customizeWomenBtn: 'Design for Women',
+  customizeKidsBtn: 'Design for Kids',
 
   styleGuideEyebrow: 'Visual Style Guide',
   styleGuideTitle: 'See Collars, Cuffs, Coat Lapels & Pant Cuts Clearly',
@@ -173,6 +178,7 @@ const EN: TranslationBundle = {
   fabricIndexTitle: 'Which Cloth Goes Best With Each Outfit',
   mensFabricsTab: 'Men’s Cloths',
   womensFabricsTab: 'Women’s Cloths',
+  kidsFabricsTab: 'Kids’ Cloths',
 
   sampleVaultEyebrow: 'Cloth Sample Gallery',
   sampleVaultTitle: 'Cloth Samples Only (No Prices on Photos)',
@@ -187,33 +193,35 @@ const EN: TranslationBundle = {
   sampleAddedBtn: 'Sample Added',
   customizeStyleBtn: 'Design With This',
 
-  studioEyebrow: '02. Design & Custom Stitching Studio',
-  studioTitle: 'Choose Your Outfit, Cloth & Style Step by Step',
+  studioEyebrow: '01. Design & Custom Stitching Studio',
+  studioTitle: 'Easy Step-by-Step Outfit Designer (Men, Women & Kids)',
   studioDesc:
-    'Pick any outfit for men or women, choose a cloth sample (or use your own cloth), pick collar, cuff, pocket, or cut options, and send every detail straight to our email.',
+    'Follow 5 easy steps: pick your outfit for Men, Women, or Kids, choose a cloth category (Cotton, Linen, Wool, Polyester, etc.), draw or upload your design idea, pin your visit on the map, and send your request.',
   mensCustomTab: 'For Men',
   womensCustomTab: 'For Women',
-  step1Title: 'Step 1 · Pick Outfit',
-  step2Title: 'Step 2 · Pick Cloth (Or Use Your Own)',
-  step3Title: 'Step 3 · Pick Collar, Cuff & Style Details',
-  step4Title: 'Step 4 · How Should We Take Your Size?',
+  kidsCustomTab: 'For Kids',
+  step1Title: 'Step 1 · Who & Which Outfit?',
+  step2Title: 'Step 2 · Pick Cloth Category (Or Use Your Own Cloth)',
+  step3Title: 'Step 3 · Pick Style, Draw Sample & Upload Photo',
+  step4Title: 'Step 4 · Choose Measurement & Map Location',
+  step5Title: 'Step 5 · Final Review & Send Request',
   visualRefTitle: 'Picture Guide for Your Selected Outfit',
   addCustomStyleTitle: 'Add Any Extra Style Wish (Sent to Our Email)',
   addStyleBtn: 'Add Detail',
   addToBagBtn: 'Add Outfit to Request Bag',
-  raiseRequestTitle: 'Or Send This Design Request Now',
+  raiseRequestTitle: 'Send This Design Request Now',
   raiseRequestBtn: 'Send Tailoring Request',
   submittingBtn: 'Sending Request...',
 
   sizesEyebrow: '03. Saved Size Book',
-  sizesTitle: 'Saved Measurements for Men & Women',
+  sizesTitle: 'Saved Measurements for Men, Women & Kids',
   sizesDesc:
     'Once we measure you at home or at our shop, your sizes stay saved here so you can order a new shirt, suit, kurti, or blouse anytime without measuring again.',
   newSizeBtn: 'Add New Size Card',
   closeFormBtn: 'Close Form',
   useSizeBtn: 'Use This Size',
 
-  apptEyebrow: '04. Book a Visit & Shop Desk',
+  apptEyebrow: '03. Book a Visit & Shop Desk',
   apptTitle: 'Book a Home Measurement or Shop Visit',
   apptDesc:
     'Pick a date and time for our tailor to visit your home, or reserve a table at our Lucknow shop. Every booking is saved and sent to our team.',
@@ -244,18 +252,18 @@ const EN: TranslationBundle = {
 };
 
 const HI: TranslationBundle = {
-  navCloths: 'कपड़े और स्टाइल',
+  navMen: 'पुरुष',
+  navWomen: 'महिला',
+  navKids: 'बच्चे',
   navTailoring: 'कस्टम सिलाई',
-  navSizes: 'सेव किए गए नाप',
   navVisit: 'विजिट बुक करें',
-  navHelp: 'सवाल-जवाब',
   bagLabel: 'बैग',
 
   languageLabel: 'भाषा',
-  heroEyebrow: 'कपड़ा स्टोर और कस्टम सिलाई · पुरुष और महिला',
-  heroTitle: 'बेहतरीन कपड़े और कस्टम सिलाई — हमारी दुकान पर या आपके घर पर',
+  heroEyebrow: 'कपड़ा स्टोर और कस्टम सिलाई · पुरुष, महिला और बच्चे',
+  heroTitle: 'बेहतरीन कपड़े और कस्टम टेलरिंग — आपकी सही फिटिंग के लिए',
   heroSubtitle:
-    'मुलायम कॉटन शर्ट का कपड़ा, पैंट का कपड़ा, 3.5 मीटर सूट पैक या सिल्क चुनें। पुरुषों और महिलाओं के शर्ट, पैंट, कोट, सूट, शेरवानी, कुर्ती, ब्लाउज और ड्रेस की सिलाई घर बैठे नाप या लखनऊ दुकान पर करवाएं।',
+    'मुलायम कॉटन, सूट और सिल्क कपड़े — लखनऊ दुकान या घर बैठे नाप के साथ कस्टम सिलाई।',
   serviceModeTitle: 'आप नाप कैसे देना चाहेंगे?',
   homeVisitBtn: 'होम विजिट (हम आपके घर आएंगे)',
   shopVisitBtn: 'हमारी दुकान पर आएं (लखनऊ)',
@@ -275,7 +283,7 @@ const HI: TranslationBundle = {
   pillar4Title: 'आसान घर या दुकान विजिट',
   pillar4Body: 'ऑनलाइन होम विजिट बुक करें या सीधे हमारी लखनऊ दुकान पर आएं।',
 
-  clothSectionEyebrow: '01. कपड़े और आसान स्टाइल श्रेणियां',
+  clothSectionEyebrow: '02. कपड़े और आसान स्टाइल श्रेणियां',
   clothSectionTitle: 'शर्ट, पैंट, सूट और एथनिक कलेक्शन',
   clothSectionDesc:
     'पुरुषों और महिलाओं के कपड़ों और सिलाई की चार मुख्य श्रेणियां देखें। तस्वीरों में केवल कपड़े के सैंपल हैं (कोई कीमत नहीं)।',
@@ -283,6 +291,7 @@ const HI: TranslationBundle = {
   stylesAvailableLabel: 'पसंदीदा स्टाइल:',
   customizeMenBtn: 'पुरुषों के लिए डिज़ाइन करें',
   customizeWomenBtn: 'महिलाओं के लिए डिज़ाइन करें',
+  customizeKidsBtn: 'बच्चों के लिए डिज़ाइन करें',
 
   styleGuideEyebrow: 'तस्वीरों के साथ स्टाइल गाइड',
   styleGuideTitle: 'कॉलर, कफ, कोट लैपल और पैंट कट को साफ देखें',
@@ -293,6 +302,7 @@ const HI: TranslationBundle = {
   fabricIndexTitle: 'किस पोशाक के लिए कौन सा कपड़ा सही है',
   mensFabricsTab: 'पुरुषों के कपड़े',
   womensFabricsTab: 'महिलाओं के कपड़े',
+  kidsFabricsTab: 'बच्चों के कपड़े',
 
   sampleVaultEyebrow: 'कपड़ा सैंपल गैलरी',
   sampleVaultTitle: 'सिर्फ कपड़े के सैंपल (फोटो पर कोई कीमत नहीं)',
@@ -307,33 +317,35 @@ const HI: TranslationBundle = {
   sampleAddedBtn: 'सैंपल जुड़ गया',
   customizeStyleBtn: 'इससे सिलाई करें',
 
-  studioEyebrow: '02. डिज़ाइन और कस्टम सिलाई स्टूडियो',
-  studioTitle: 'स्टेप बाय स्टेप अपनी पोशाक, कपड़ा और स्टाइल चुनें',
+  studioEyebrow: '01. डिज़ाइन और कस्टम सिलाई स्टूडियो',
+  studioTitle: 'स्टेप 1 से फाइनल स्टेप तक आसान डिज़ाइन (पुरुष, महिला और बच्चे)',
   studioDesc:
-    'पुरुषों या महिलाओं के लिए कोई भी आउटफिट चुनें, कपड़ा चुनें, कॉलर-कफ-पॉकेट तय करें और पूरी जानकारी सीधे हमारे ईमेल पर भेजें।',
+    'पुरुष, महिला या बच्चों के लिए पोशाक चुनें, कपड़ा श्रेणी (कॉटन, लिनन, पॉलिएस्टर, वूल) चुनें, अपना डिज़ाइन बनाएं या फोटो अपलोड करें, मैप पर लोकेशन पिन करें और भेजें।',
   mensCustomTab: 'पुरुषों के लिए',
   womensCustomTab: 'महिलाओं के लिए',
+  kidsCustomTab: 'बच्चों के लिए',
   step1Title: 'स्टेप 1 · पोशाक चुनें',
-  step2Title: 'स्टेप 2 · कपड़ा चुनें (या अपना कपड़ा दें)',
-  step3Title: 'स्टेप 3 · कॉलर, कफ और स्टाइल चुनें',
-  step4Title: 'स्टेप 4 · हम आपका नाप कैसे लें?',
+  step2Title: 'स्टेप 2 · कपड़े की श्रेणी चुनें (या अपना कपड़ा दें)',
+  step3Title: 'स्टेप 3 · स्टाइल, स्केच और फोटो अपलोड',
+  step4Title: 'स्टेप 4 · नाप और मैप लोकेशन चुनें',
+  step5Title: 'स्टेप 5 · फाइनल समीक्षा और अनुरोध भेजें',
   visualRefTitle: 'आपकी चुनी हुई पोशाक की स्टाइल तस्वीरें',
   addCustomStyleTitle: 'कोई अतिरिक्त स्टाइल लिखें (ईमेल में जाएगा)',
   addStyleBtn: 'जोड़ें',
   addToBagBtn: 'डिज़ाइन को बैग में जोड़ें',
-  raiseRequestTitle: 'या अभी सिलाई का अनुरोध भेजें',
+  raiseRequestTitle: 'अभी सिलाई का अनुरोध भेजें',
   raiseRequestBtn: 'सिलाई अनुरोध भेजें',
   submittingBtn: 'भेजा जा रहा है...',
 
   sizesEyebrow: '03. सेव की गई नाप बुक',
-  sizesTitle: 'पुरुषों और महिलाओं के सेव किए गए नाप',
+  sizesTitle: 'पुरुषों, महिलाओं और बच्चों के सेव किए गए नाप',
   sizesDesc:
     'घर या दुकान पर एक बार नाप देने के बाद आपका साइज यहां सुरक्षित रहता है, ताकि दोबारा बिना नाप के ऑर्डर दे सकें।',
   newSizeBtn: 'नया नाप जोड़ें',
   closeFormBtn: 'फॉर्म बंद करें',
   useSizeBtn: 'यह नाप चुनें',
 
-  apptEyebrow: '04. विजिट बुकिंग और दुकान डेस्क',
+  apptEyebrow: '03. विजिट बुकिंग और दुकान डेस्क',
   apptTitle: 'घर पर नाप या दुकान विजिट बुक करें',
   apptDesc:
     'टेलर को घर बुलाने के लिए तारीख चुनें या हमारी लखनऊ दुकान पर टेबल बुक करें।',
@@ -364,18 +376,18 @@ const HI: TranslationBundle = {
 };
 
 const UR: TranslationBundle = {
-  navCloths: 'کپڑے اور اسٹائل',
+  navMen: 'مردانہ',
+  navWomen: 'زنانہ',
+  navKids: 'بچے',
   navTailoring: 'کسٹم سلائی',
-  navSizes: 'محفوظ ناپ',
   navVisit: 'وزٹ بک کریں',
-  navHelp: 'سوال و جواب',
   bagLabel: 'بیگ',
 
   languageLabel: 'زبان',
-  heroEyebrow: 'کپڑے کی دکان اور کسٹم ٹیلرنگ · مرد و خواتین',
-  heroTitle: 'عمدہ کپڑے اور کسٹم سلائی — ہماری دکان پر یا آپ کے گھر پر',
+  heroEyebrow: 'کپڑے کی دکان اور کسٹم ٹیلرنگ · مرد، خواتین اور بچے',
+  heroTitle: 'عمدہ کپڑے اور کسٹم ٹیلرنگ — آپ کی مکمل فٹنگ کے لیے',
   heroSubtitle:
-    'نرم کاٹن شرٹ کا کپڑا، پینٹ کا کپڑا، 3.5 میٹر سوٹ پیک یا ریشمی کپڑا چنیں۔ مردوں اور خواتین کی شرٹ، پینٹ، کوٹ، سوٹ، شیروانی، کرتہ، بلاؤز اور ڈریس گھر بیٹھے ناپ یا لکھنؤ شاپ پر سلوائیں۔',
+    'عمدہ کاٹن، سوٹنگ اور ریشمی کپڑے — لکھنؤ شاپ یا گھر بیٹھے ناپ کے ساتھ کسٹم سلائی۔',
   serviceModeTitle: 'آپ ناپ کیسے دینا پسند کریں گے؟',
   homeVisitBtn: 'ہوم وزٹ (ہم آپ کے گھر آئیں گے)',
   shopVisitBtn: 'ہماری دکان پر آئیں (لکھنؤ)',
@@ -395,7 +407,7 @@ const UR: TranslationBundle = {
   pillar4Title: 'آسان ہوم یا شاپ ناپ',
   pillar4Body: 'آن لائن گھر پر ٹیلر بلائیں یا لکھنؤ میں ہمارے اسٹوڈیو تشریف لائیں۔',
 
-  clothSectionEyebrow: '01. کپڑے اور آسان اسٹائل کیٹیگریز',
+  clothSectionEyebrow: '02. کپڑے اور آسان اسٹائل کیٹیگریز',
   clothSectionTitle: 'شرٹ، پینٹ، سوٹ اور روایتی لباس',
   clothSectionDesc:
     'مردوں اور خواتین کے کپڑوں اور سلائی کے چار بنیادی حصے دیکھیں۔ تصویروں میں صرف سیمپل ہیں (قیمت درج نہیں)۔',
@@ -403,6 +415,7 @@ const UR: TranslationBundle = {
   stylesAvailableLabel: 'مقبول اسٹائل:',
   customizeMenBtn: 'مردانہ ڈیزائن کریں',
   customizeWomenBtn: 'زنانہ ڈیزائن کریں',
+  customizeKidsBtn: 'بچوں کے لیے ڈیزائن کریں',
 
   styleGuideEyebrow: 'تصویری اسٹائل گائیڈ',
   styleGuideTitle: 'کالر، کف، کوٹ لیپل اور پینٹ کے کٹ صاف دیکھیں',
@@ -413,6 +426,7 @@ const UR: TranslationBundle = {
   fabricIndexTitle: 'کس لباس کے لیے کون سا کپڑا بہتر ہے',
   mensFabricsTab: 'مردانہ کپڑے',
   womensFabricsTab: 'زنانہ کپڑے',
+  kidsFabricsTab: 'بچوں کے کپڑے',
 
   sampleVaultEyebrow: 'کپڑا سیمپل گیلری',
   sampleVaultTitle: 'صرف کپڑے کے سیمپل (تصویر پر قیمت نہیں)',
@@ -427,33 +441,35 @@ const UR: TranslationBundle = {
   sampleAddedBtn: 'سیمپل شامل ہو گیا',
   customizeStyleBtn: 'اس سے سلائی کریں',
 
-  studioEyebrow: '02. ڈیزائن اور کسٹم ٹیلرنگ اسٹوڈیو',
-  studioTitle: 'قدم بہ قدم اپنا لباس، کپڑا اور اسٹائل چنیں',
+  studioEyebrow: '01. ڈیزائن اور کسٹم ٹیلرنگ اسٹوڈیو',
+  studioTitle: 'قدم 1 سے آخری مرحلے تک آسان ڈیزائن (مرد، خواتین اور بچے)',
   studioDesc:
-    'مرد یا خاتون کے لیے لباس چنیں، کپڑا منتخب کریں، کالر، کف یا کٹ سیٹ کریں اور تمام تفصیلات براہ راست ای میل کریں۔',
+    'مرد، خواتین یا بچوں کے لیے لباس چنیں، کپڑے کی قسم چنیں، ڈیزائن بنائیں یا تصویر اپلوڈ کریں، میپ پر جگہ منتخب کریں اور درخواست بھیجیں۔',
   mensCustomTab: 'مردوں کے لیے',
   womensCustomTab: 'خواتین کے لیے',
+  kidsCustomTab: 'بچوں کے لیے',
   step1Title: 'مرحلہ 1 · لباس چنیں',
-  step2Title: 'مرحلہ 2 · کپڑا چنیں (یا اپنا کپڑا استعمال کریں)',
-  step3Title: 'مرحلہ 3 · کالر، کف اور اسٹائل چنیں',
-  step4Title: 'مرحلہ 4 · ہم ناپ کیسے لیں؟',
+  step2Title: 'مرحلہ 2 · کپڑے کی قسم چنیں (یا اپنا کپڑا دیں)',
+  step3Title: 'مرحلہ 3 · اسٹائل، اسکیچ اور تصویر اپلوڈ',
+  step4Title: 'مرحلہ 4 · ناپ اور میپ لوکیشن منتخب کریں',
+  step5Title: 'مرحلہ 5 · آخری جائزہ اور درخواست بھیجیں',
   visualRefTitle: 'آپ کے منتخب لباس کی اسٹائل تصاویر',
   addCustomStyleTitle: 'کوئی اضافی اسٹائل لکھیں (ای میل میں شامل ہوگا)',
   addStyleBtn: 'شامل کریں',
   addToBagBtn: 'بیگ میں شامل کریں',
-  raiseRequestTitle: 'یا ابھی سلائی کی درخواست بھیجیں',
+  raiseRequestTitle: 'ابھی سلائی کی درخواست بھیجیں',
   raiseRequestBtn: 'درخواست بھیجیں',
   submittingBtn: 'بھیجا جا رہا ہے...',
 
   sizesEyebrow: '03. محفوظ ناپ بک',
-  sizesTitle: 'مرد و خواتین کے محفوظ ناپ',
+  sizesTitle: 'مرد، خواتین اور بچوں کے محفوظ ناپ',
   sizesDesc:
     'گھر یا دکان پر ایک بار ناپ لینے کے بعد آپ کا سائز یہاں محفوظ رہتا ہے تاکہ آئندہ آسانی سے دوبارہ آرڈر ہو سکے۔',
   newSizeBtn: 'نیا ناپ شامل کریں',
   closeFormBtn: 'فارم بند کریں',
   useSizeBtn: 'یہ ناپ استعمال کریں',
 
-  apptEyebrow: '04. وزٹ بکنگ اور شاپ ڈیسک',
+  apptEyebrow: '03. وزٹ بکنگ اور شاپ ڈیسک',
   apptTitle: 'ہوم ناپ یا شاپ وزٹ بک کریں',
   apptDesc:
     'گھر پر ٹیلر بلانے کے لیے دن اور وقت چنیں یا لکھنؤ شاپ پر ٹیبل بک کریں۔',
@@ -484,18 +500,18 @@ const UR: TranslationBundle = {
 };
 
 const AR: TranslationBundle = {
-  navCloths: 'الأقمشة والأنماط',
+  navMen: 'الرجال',
+  navWomen: 'النساء',
+  navKids: 'الأطفال',
   navTailoring: 'تفصيل خاص',
-  navSizes: 'المقاسات المحفوظة',
   navVisit: 'حجز زيارة',
-  navHelp: 'الأسئلة الشائعة',
   bagLabel: 'الحقيبة',
 
   languageLabel: 'اللغة',
-  heroEyebrow: 'متجر أقمشة وتفصيل خاص · للرجال والنساء',
-  heroTitle: 'أقمشة فاخرة وتفصيل متقن — في متجرنا أو في منزلك',
+  heroEyebrow: 'متجر أقمشة وتفصيل خاص · للرجال والنساء والأطفال',
+  heroTitle: 'أقمشة فاخرة وتفصيل متقن — مفصل بدقة على مقاسك',
   heroSubtitle:
-    'اختر قماش القمصان القطني، قماش البنطلون، أطقم البدلات بطول 3.5 متر، أو الحرير. نوفر تفصيل القمصان والبنطلونات والبدلات والشيرواني والملابس النسائية مع قياس منزلي سهل أو زيارة متجرنا في لكناو.',
+    'أقمشة قطنية وحريرية فاخرة — تفصيل خاص في متجرنا بلكناو أو بقياس منزلي سهل.',
   serviceModeTitle: 'كيف تفضل أخذ المقاسات؟',
   homeVisitBtn: 'زيارة منزلية (نأتي إليك)',
   shopVisitBtn: 'زيارة المتجر (لكناو)',
@@ -515,7 +531,7 @@ const AR: TranslationBundle = {
   pillar4Title: 'قياس منزلي أو في المتجر',
   pillar4Body: 'احجز زيارة خياط لباب منزلك أو تفضل بزيارة متجرنا في لكناو.',
 
-  clothSectionEyebrow: '01. الأقمشة وفئات التصميم البسيطة',
+  clothSectionEyebrow: '02. الأقمشة وفئات التصميم البسيطة',
   clothSectionTitle: 'مجموعات القمصان، البنطلونات، البدلات والشيرواني',
   clothSectionDesc:
     'تصفح الأقسام الأربعة الرئيسية للرجال والنساء. الصور تعرض عينات القماش فقط بدون أسعار.',
@@ -523,6 +539,7 @@ const AR: TranslationBundle = {
   stylesAvailableLabel: 'التصاميم الشائعة:',
   customizeMenBtn: 'تصميم للرجال',
   customizeWomenBtn: 'تصميم للنساء',
+  customizeKidsBtn: 'تصميم للأطفال',
 
   styleGuideEyebrow: 'دليل الصور للتصاميم',
   styleGuideTitle: 'شاهد أشكال الياقات والأكمام وطيات المعطف بوضوح',
@@ -533,6 +550,7 @@ const AR: TranslationBundle = {
   fabricIndexTitle: 'أفضل قماش لكل نوع ملابس',
   mensFabricsTab: 'أقمشة الرجال',
   womensFabricsTab: 'أقمشة النساء',
+  kidsFabricsTab: 'أقمشة الأطفال',
 
   sampleVaultEyebrow: 'معرض عينات الأقمشة',
   sampleVaultTitle: 'عينات قماش فقط (بدون أسعار على الصور)',
@@ -547,33 +565,35 @@ const AR: TranslationBundle = {
   sampleAddedBtn: 'تمت الإضافة',
   customizeStyleBtn: 'تفصيل بهذا القماش',
 
-  studioEyebrow: '02. استوديو التصميم والتفصيل',
-  studioTitle: 'اختر الملابس والقماش والتفاصيل خطوة بخطوة',
+  studioEyebrow: '01. استوديو التصميم والتفصيل',
+  studioTitle: 'صمم ملابسك خطوة بخطوة للرجال والنساء والأطفال',
   studioDesc:
-    'اختر أي قطعة للرجال أو النساء، حدد القماش، واختر شكل الياقة والكم والتفاصيل لإرسال طلبك مباشرة لبريدنا.',
+    'اختر للرجال أو النساء أو الأطفال، ثم حدد فئة القماش (قطن، كتان، بوليستر، صوف)، ارسم فكرتك أو ارفع صورة، حدد موقعك على الخريطة وأرسل الطلب.',
   mensCustomTab: 'للرجال',
   womensCustomTab: 'للنساء',
-  step1Title: 'الخطوة 1 · اختر نوع الملابس',
-  step2Title: 'الخطوة 2 · اختر القماش (أو استخدم قماشك)',
-  step3Title: 'الخطوة 3 · اختر الياقة والكم والتفاصيل',
-  step4Title: 'الخطوة 4 · كيف نأخذ مقاسك؟',
+  kidsCustomTab: 'للأطفال',
+  step1Title: 'الخطوة 1 · اختر الفئة والملابس',
+  step2Title: 'الخطوة 2 · اختر نوع القماش (أو قماشك)',
+  step3Title: 'الخطوة 3 · التفاصيل والرسم ورفع الصورة',
+  step4Title: 'الخطوة 4 · المقاس والموقع على الخريطة',
+  step5Title: 'الخطوة 5 · المراجعة النهائية وإرسال الطلب',
   visualRefTitle: 'دليل الصور للقطعة المختارة',
   addCustomStyleTitle: 'أضف أي تفاصيل إضافية (تُرسل للبريد)',
   addStyleBtn: 'إضافة',
   addToBagBtn: 'أضف التصميم للحقيبة',
-  raiseRequestTitle: 'أو أرسل طلب التفصيل مباشرة الآن',
+  raiseRequestTitle: 'أرسل طلب التفصيل مباشرة الآن',
   raiseRequestBtn: 'إرسال طلب التفصيل',
   submittingBtn: 'جاري الإرسال...',
 
   sizesEyebrow: '03. سجل المقاسات',
-  sizesTitle: 'مقاسات محفوظة للرجال والنساء',
+  sizesTitle: 'مقاسات محفوظة للرجال والنساء والأطفال',
   sizesDesc:
     'بعد أخذ مقاسك في المنزل أو المتجر، يبقى مقاسك محفوظًا هنا لإعادة الطلب بسهولة في أي وقت.',
   newSizeBtn: 'إضافة مقاس جديد',
   closeFormBtn: 'إغلاق النموذج',
   useSizeBtn: 'استخدام هذا المقاس',
 
-  apptEyebrow: '04. حجز موعد ومكتب المتجر',
+  apptEyebrow: '03. حجز موعد ومكتب المتجر',
   apptTitle: 'احجز قياسًا منزليًا أو زيارة للمتجر',
   apptDesc:
     'اختر الوقت المناسب لزيارة الخياط لمنزلك أو احجز طاولة معاينة في متجرنا بلكناو.',

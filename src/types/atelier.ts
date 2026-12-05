@@ -2,7 +2,12 @@ export type ServiceMode = 'online-home' | 'offline-centre';
 
 export type LanguageCode = 'en' | 'hi' | 'ur' | 'ar';
 
-export type AudienceGender = 'men' | 'women';
+export type AudienceGender = 'men' | 'women' | 'kids';
+
+export interface LocationCoords {
+  lat: number;
+  lng: number;
+}
 
 export type FabricCategory =
   | 'shirt'
@@ -32,6 +37,17 @@ export interface FabricItem {
   description: string;
 }
 
+export interface ClothCategoryOption {
+  id: string;
+  name: string;
+  simpleTagline: string;
+  suitableFor: string[];
+  feelsLike: string;
+  swatchHex: string;
+  secondaryHex?: string;
+  pattern: 'solid' | 'herringbone' | 'pinstripe' | 'glen-check' | 'twill' | 'silk-drape';
+}
+
 export interface StyleCategoryShowcase {
   id: string;
   title: string;
@@ -42,6 +58,7 @@ export interface StyleCategoryShowcase {
   stylesIncluded: string[];
   targetGender: AudienceGender;
   targetGarmentId: string;
+  kidsGarmentId?: string;
 }
 
 export interface StyleVisualGuide {
@@ -77,6 +94,10 @@ export interface GarmentTemplate {
   name: string;
   gender: AudienceGender;
   categoryLabel: string;
+  imageUrl?: string;
+  swatchHex?: string;
+  secondaryHex?: string;
+  pattern?: FabricItem['pattern'];
   requiredMeters: number;
   estimatedDays: number;
   description: string;
@@ -111,6 +132,7 @@ export interface AppointmentBooking {
   phone: string;
   email: string;
   address?: string;
+  locationCoords?: LocationCoords;
   centreBranch?: string;
   preferredDate: string;
   timeSlot: string;
@@ -149,10 +171,14 @@ export interface TailoringCartItem {
   gender: AudienceGender;
   fabricSource: 'vault' | 'client-own';
   fabricId?: string;
+  clothCategoryName?: string;
   fabricName: string;
   fabricMeters: number;
   styleSelections: Record<string, string>;
   customStyleDetails?: CustomStyleDetail[];
+  sketchDataUrl?: string;
+  referencePhotoDataUrl?: string;
+  referencePhotoName?: string;
   monogram?: string;
   tailoringNotes?: string;
   measurementMethod: 'online-in-house' | 'offline-centre' | 'saved-profile' | 'custom-entered';
@@ -161,6 +187,7 @@ export interface TailoringCartItem {
   customMeasurements?: Record<string, number>;
   measurementUnit?: 'in' | 'cm';
   visitAddress?: string;
+  locationCoords?: LocationCoords;
   visitDate?: string;
   visitSlot?: string;
   tailorPreference?: 'master-cutter' | 'female-specialist' | 'any';
@@ -185,6 +212,7 @@ export interface OrderRecord {
   phone: string;
   email: string;
   address: string;
+  locationCoords?: LocationCoords;
   centreBranch?: string;
   paymentMethod: 'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery';
   items: CartItem[];
@@ -221,7 +249,7 @@ export interface AtelierStatePayload {
 export type AssistantClientAction =
   | { type: 'set_language'; lang: LanguageCode }
   | { type: 'set_service_mode'; mode: ServiceMode }
-  | { type: 'navigate'; target: 'cloth-vault' | 'tailoring-studio' | 'measurement-vault' | 'appointments-desk' | 'faqs' | 'bag' }
+  | { type: 'navigate'; target: 'cloth-vault' | 'tailoring-studio' | 'appointments-desk' | 'bag' }
   | { type: 'add_cloth'; fabricId: string; quantity: number }
   | {
       type: 'customize_garment';
@@ -235,4 +263,3 @@ export type AssistantClientAction =
       tailoringNotes?: string;
       addToBag?: boolean;
     };
-

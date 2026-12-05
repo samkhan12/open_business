@@ -21,6 +21,7 @@ interface MeasurementVaultProps {
 
 const MEN_KEYS = ['neck', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'jacketLength', 'outseam', 'inseam', 'thigh'];
 const WOMEN_KEYS = ['chest', 'waist', 'hip', 'shoulder', 'sleeve', 'jacketLength', 'outseam', 'inseam', 'armhole', 'frontNeckDepth', 'backNeckDepth', 'apexToApex'];
+const KID_KEYS = ['neck', 'chest', 'waist', 'hip', 'shoulder', 'sleeve', 'jacketLength', 'outseam'];
 
 export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
   lang,
@@ -58,7 +59,7 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
   const [savedToast, setSavedToast] = useState('');
 
   const visibleProfiles = profiles.filter((p) => filterGender === 'all' || p.gender === filterGender);
-  const activeKeys = gender === 'men' ? MEN_KEYS : WOMEN_KEYS;
+  const activeKeys = gender === 'men' ? MEN_KEYS : gender === 'women' ? WOMEN_KEYS : KID_KEYS;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +110,7 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
           {isOwner ? (
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-1">
-                {(['all', 'men', 'women'] as const).map((tab) => (
+                {(['all', 'men', 'women', 'kids'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -118,7 +119,7 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
                       filterGender === tab ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
                     }`}
                   >
-                    {tab === 'all' ? 'All' : tab === 'men' ? 'Men' : 'Women'}
+                    {tab === 'all' ? 'All' : tab === 'men' ? 'Men' : tab === 'women' ? 'Women' : 'Kids'}
                   </button>
                 ))}
               </div>
@@ -187,7 +188,7 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
 
         {!isOwner ? (
           <OwnerAuthGateCard
-            sectionTitle="Saved Fit Blocks for Men & Women"
+            sectionTitle="Saved Fit Blocks for Men, Women & Kids"
             sectionHint="Client measurements, posture notes, and saved fit blocks are private to the shop owner (khansamuel678@gmail.com) at measurement time and for order tracking."
             authStatus={authStatus}
             onLogin={onOwnerLogin}
@@ -227,6 +228,15 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
                     }`}
                   >
                     Women
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGender('kids')}
+                    className={`rounded-md px-3 py-1 text-xs font-medium ${
+                      gender === 'kids' ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
+                    }`}
+                  >
+                    Kids
                   </button>
                 </div>
                 <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-0.5">
@@ -372,7 +382,12 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
                     </div>
                     <div>
                       <p className="text-xs text-[#5C6066]">
-                        {prof.gender === 'men' ? 'Menswear' : 'Womenswear'} · {prof.fitPreference} ·{' '}
+                        {prof.gender === 'men'
+                          ? 'Menswear'
+                          : prof.gender === 'women'
+                            ? 'Womenswear'
+                            : 'Kidswear'}{' '}
+                        · {prof.fitPreference} ·{' '}
                         {prof.source === 'in-house'
                           ? 'In-House Visit'
                           : prof.source === 'centre'

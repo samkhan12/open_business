@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Calendar, Check, Download, Home, Lock, Mail, MapPin, Phone, Store, Trash2 } from 'lucide-react';
-import { CENTRE_BRANCHES, GARMENT_TEMPLATES, STORE_CONTACT, TIME_SLOTS } from '../data/catalog';
+import { Calendar, Check, Download, ExternalLink, Home, Lock, Mail, MapPin, Phone, Store, Trash2 } from 'lucide-react';
+import { CENTRE_BRANCHES, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS, STORE_CONTACT, TIME_SLOTS } from '../data/catalog';
 import { getTranslations } from '../i18n/translations';
 import type {
   AppointmentBooking,
   AudienceGender,
   LanguageCode,
+  LocationCoords,
   OrderRecord,
   OrderStatus,
   OwnerAuthStatus,
   ServiceMode,
 } from '../types/atelier';
+import { buildGoogleMapsPinUrl, LocationMapPicker } from './LocationMapPicker';
 import { OwnerAuthGateCard, OwnerSessionBar } from './OwnerCredentialManager';
 
 interface AppointmentsAndDeskProps {
@@ -68,6 +70,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  const [addressCoords, setAddressCoords] = useState<LocationCoords | undefined>(undefined);
   const [centreBranch, setCentreBranch] = useState(CENTRE_BRANCHES[0]);
   const [preferredDate, setPreferredDate] = useState('2026-12-01');
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
@@ -84,6 +87,8 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
 
   const buildAppointmentMailto = (appt: AppointmentBooking) => {
     const subject = `Appointment Request ${appt.bookingRef} — ${appt.clientName}`;
+    const genderLabel =
+      appt.gender === 'women' ? 'Womenswear' : appt.gender === 'kids' ? 'Kidswear' : 'Menswear';
     const body = [
       `Idrisian Bros — Appointment Request (${appt.bookingRef})`,
       `Mode: ${appt.mode === 'online-home' ? 'Online · In-House Home Visit' : 'Offline · Centre Visit'}`,
@@ -91,11 +96,14 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
       `Phone: ${appt.phone}`,
       `Email: ${appt.email || 'N/A'}`,
       `Location: ${appt.mode === 'online-home' ? appt.address || 'N/A' : appt.centreBranch || STORE_CONTACT.address}`,
+      appt.locationCoords ? `Google Map Pin: ${buildGoogleMapsPinUrl(appt.locationCoords)}` : '',
       `Date & Time: ${appt.preferredDate} (${appt.timeSlot})`,
-      `Wardrobe: ${appt.gender === 'women' ? 'Womenswear' : 'Menswear'} (${appt.tailorPreference})`,
+      `Wardrobe: ${genderLabel} (${appt.tailorPreference})`,
       `Garments: ${appt.garmentsInterested.join(', ') || 'General Fitting'}`,
       `Notes: ${appt.notes || 'None'}`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
     return `mailto:${STORE_CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
@@ -121,6 +129,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
         phone: phone.trim(),
         email: email.trim(),
         address: bookingMode === 'online-home' ? address.trim() : undefined,
+        locationCoords: bookingMode === 'online-home' ? addressCoords : LUCKNOW_SHOP_COORDS,
         centreBranch: bookingMode === 'offline-centre' ? centreBranch : undefined,
         preferredDate,
         timeSlot,
@@ -134,6 +143,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
       setPhone('');
       setEmail('');
       setAddress('');
+      setAddressCoords(undefined);
       setNotes('');
     } finally {
       setSubmitting(false);
@@ -176,28 +186,28 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
   };
 
   return (
-    <section id="appointments-desk" className="border-t border-[#E2E2DE] bg-white py-16 lg:py-20">
+    <section id="appointments-desk" className="border-t border-[#DCD6CC] bg-white py-16 lg:py-20">
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
         {/* Header */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[#E2E2DE] pb-8 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-6 border-b border-[#DCD6CC] pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#5C6066]">
+            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
               {t.apptEyebrow}
             </p>
-            <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141517] sm:text-4xl [text-wrap:balance]">
+            <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141916] sm:text-4xl [text-wrap:balance]">
               {t.apptTitle}
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#4F5359]">
+            <p className="mt-2.5 text-sm leading-relaxed text-[#474D48]">
               {t.apptDesc}
             </p>
           </div>
 
-          <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-1 self-start">
+          <div className="inline-flex rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-1 self-start">
             <button
               type="button"
               onClick={() => setActiveTab('book')}
               className={`whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
-                activeTab === 'book' ? 'bg-[#162C25] text-white' : 'text-[#4F5359] hover:text-[#141517]'
+                activeTab === 'book' ? 'bg-[#1B271F] text-white' : 'text-[#474D48] hover:text-[#141916]'
               }`}
             >
               {t.bookVisitTab}
@@ -207,8 +217,8 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
               onClick={() => setActiveTab('centre-desk')}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
                 activeTab === 'centre-desk'
-                  ? 'bg-[#162C25] text-white'
-                  : 'text-[#4F5359] hover:text-[#141517]'
+                  ? 'bg-[#1B271F] text-white'
+                  : 'text-[#474D48] hover:text-[#141916]'
               }`}
             >
               {!isOwner && <Lock className="h-3.5 w-3.5" />}
@@ -224,7 +234,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={handleBookingSubmit}
-              className="rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-6 lg:col-span-7 space-y-5"
+              className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 lg:col-span-7 space-y-5"
             >
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -232,120 +242,141 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   onClick={() => setBookingMode('online-home')}
                   className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
                     bookingMode === 'online-home'
-                      ? 'border-[#162C25] bg-white'
-                      : 'border-[#E2E2DE] bg-[#EFEFED]/60 hover:bg-white'
+                      ? 'border-[#1B271F] bg-white'
+                      : 'border-[#DCD6CC] bg-[#ECE8E2]/60 hover:bg-white'
                   }`}
                 >
-                  <Home className="mt-0.5 h-4 w-4 shrink-0 text-[#162C25]" />
+                  <Home className="mt-0.5 h-4 w-4 shrink-0 text-[#1B271F]" />
                   <div>
-                    <p className="text-xs font-semibold text-[#141517]">Home Visit</p>
-                    <p className="mt-0.5 text-[11px] text-[#5C6066]">
+                    <p className="text-xs font-semibold text-[#141916]">Home Visit</p>
+                    <p className="mt-0.5 text-[11px] text-[#59605A]">
                       Tailor visits your home with cloth sample books &amp; tape
                     </p>
                   </div>
                 </button>
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setBookingMode('offline-centre')}
-                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setBookingMode('offline-centre');
+                    }
+                  }}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
                     bookingMode === 'offline-centre'
-                      ? 'border-[#162C25] bg-white'
-                      : 'border-[#E2E2DE] bg-[#EFEFED]/60 hover:bg-white'
+                      ? 'border-[#1B271F] bg-white'
+                      : 'border-[#DCD6CC] bg-[#ECE8E2]/60 hover:bg-white'
                   }`}
                 >
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#162C25]" />
+                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#1B271F]" />
                   <div>
-                    <p className="text-xs font-semibold text-[#141517]">Shop Visit (Lucknow)</p>
-                    <p className="mt-0.5 text-[11px] text-[#5C6066]">
+                    <p className="text-xs font-semibold text-[#141916]">Visit Our Shop Lucknow</p>
+                    <p className="mt-0.5 text-[11px] text-[#59605A]">
                       Visit our shop to touch full cloth rolls &amp; get measured in person
                     </p>
+                    <a
+                      href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#1B271F] hover:underline"
+                    >
+                      <MapPin className="h-3 w-3" />
+                      <span>Visit our shop Lucknow</span>
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
                   </div>
-                </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Client Name</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Client Name</label>
                   <input
                     type="text"
                     required
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                     placeholder="Full name"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Phone</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Phone</label>
                   <input
                     type="tel"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98..."
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Email</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Email</label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Optional"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   />
                 </div>
               </div>
 
               {bookingMode === 'online-home' ? (
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">
-                    Residence / Office Address for In-House Measure
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="House/Flat No, Street, Locality, Landmark"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                  />
-                </div>
+                <LocationMapPicker
+                  mode="home-picker"
+                  addressValue={address}
+                  coordsValue={addressCoords}
+                  onLocationChange={(addr, coords) => {
+                    setAddress(addr);
+                    setAddressCoords(coords);
+                  }}
+                  label="Home / Office Address & Map Pin (In-House Visit)"
+                  placeholder="Search your colony, street, or tap the map below..."
+                  compact
+                  required
+                />
               ) : (
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Select Atelier Centre</label>
-                  <select
-                    value={centreBranch}
-                    onChange={(e) => setCentreBranch(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                  >
-                    {CENTRE_BRANCHES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-[#474D48]">Select Atelier Centre</label>
+                    <select
+                      value={centreBranch}
+                      onChange={(e) => setCentreBranch(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                    >
+                      {CENTRE_BRANCHES.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <LocationMapPicker mode="shop-view" compact />
                 </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Date</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Date</label>
                   <input
                     type="date"
                     required
                     value={preferredDate}
                     onChange={(e) => setPreferredDate(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Time Slot</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Time Slot</label>
                   <select
                     value={timeSlot}
                     onChange={(e) => setTimeSlot(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   >
                     {TIME_SLOTS.map((slot) => (
                       <option key={slot} value={slot}>
@@ -355,13 +386,13 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">Tailor Specialist</label>
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">Tailor Specialist</label>
                   <select
                     value={tailorPreference}
                     onChange={(e) =>
                       setTailorPreference(e.target.value as 'master-cutter' | 'female-specialist' | 'any')
                     }
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                   >
                     <option value="master-cutter">Master Cutter (Menswear/Suits)</option>
                     <option value="female-specialist">Female Tailor Specialist</option>
@@ -372,8 +403,8 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#4F5359]">Garments to Measure</span>
-                  <div className="inline-flex rounded-md border border-[#E2E2DE] bg-white p-0.5">
+                  <span className="text-xs font-medium text-[#474D48]">Garments to Measure</span>
+                  <div className="inline-flex rounded-md border border-[#DCD6CC] bg-white p-0.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -381,7 +412,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                         setSelectedGarments(['Two-Piece Bespoke Suit']);
                       }}
                       className={`rounded-xs px-2.5 py-1 text-xs font-medium ${
-                        gender === 'men' ? 'bg-[#162C25] text-white' : 'text-[#5C6066]'
+                        gender === 'men' ? 'bg-[#1B271F] text-white' : 'text-[#59605A]'
                       }`}
                     >
                       Men
@@ -394,10 +425,23 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                         setSelectedGarments(['Tailored Blazer & Pant Set']);
                       }}
                       className={`rounded-xs px-2.5 py-1 text-xs font-medium ${
-                        gender === 'women' ? 'bg-[#162C25] text-white' : 'text-[#5C6066]'
+                        gender === 'women' ? 'bg-[#1B271F] text-white' : 'text-[#59605A]'
                       }`}
                     >
                       Women
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGender('kids');
+                        setTailorPreference('any');
+                        setSelectedGarments(['Kids Shirt']);
+                      }}
+                      className={`rounded-xs px-2.5 py-1 text-xs font-medium ${
+                        gender === 'kids' ? 'bg-[#1B271F] text-white' : 'text-[#59605A]'
+                      }`}
+                    >
+                      Kids
                     </button>
                   </div>
                 </div>
@@ -411,8 +455,8 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                         onClick={() => toggleGarmentInterest(g.name)}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           checked
-                            ? 'border-[#162C25] bg-[#162C25] text-white'
-                            : 'border-[#D4D4CE] bg-white text-[#4F5359] hover:border-[#141517]'
+                            ? 'border-[#1B271F] bg-[#1B271F] text-white'
+                            : 'border-[#CEC7BA] bg-white text-[#474D48] hover:border-[#141916]'
                         }`}
                       >
                         {g.name}
@@ -423,7 +467,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[#4F5359]">
+                <label className="mb-1 block text-xs font-medium text-[#474D48]">
                   Swatch Books / Fitting Notes
                 </label>
                 <input
@@ -431,14 +475,14 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Bring navy worsted suiting, Giza poplin & bridal silk swatches"
-                  className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#162C25] px-4 py-3 text-sm font-semibold text-white hover:bg-[#1E3B32] disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B271F] px-4 py-3 text-sm font-semibold text-white hover:bg-[#27392D] disabled:opacity-60"
               >
                 <Calendar className="h-4 w-4" />
                 <span>
@@ -451,14 +495,14 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
               </button>
 
               {lastBooked && (
-                <div className="flex flex-col gap-3 rounded-lg border border-[#162C25]/30 bg-white px-4 py-3.5 text-xs text-[#141517]">
-                  <div className="flex items-start gap-2 font-medium text-[#162C25]">
+                <div className="flex flex-col gap-3 rounded-lg border border-[#1B271F]/30 bg-white px-4 py-3.5 text-xs text-[#141916]">
+                  <div className="flex items-start gap-2 font-medium text-[#1B271F]">
                     <Check className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
                       <p>
                         Appointment <strong className="font-mono-tabular">{lastBooked.bookingRef}</strong> saved to database.
                       </p>
-                      <p className="mt-0.5 text-[11px] font-normal text-[#4F5359]">
+                      <p className="mt-0.5 text-[11px] font-normal text-[#474D48]">
                         {lastBooked.emailDelivery?.sent
                           ? lastBooked.emailDelivery.note
                           : lastBooked.emailDelivery?.note ||
@@ -469,7 +513,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   <div className="flex flex-wrap gap-2">
                     <a
                       href={buildAppointmentMailto(lastBooked)}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#162C25] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E3B32]"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1B271F] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#27392D]"
                     >
                       <Mail className="h-3.5 w-3.5" />
                       <span>Send Email to {STORE_CONTACT.email}</span>
@@ -478,7 +522,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       href={buildAppointmentWhatsApp(lastBooked)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D4CE] bg-[#F7F7F5] px-3 py-1.5 text-[11px] font-semibold text-[#141517] hover:bg-[#EFEFED]"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-3 py-1.5 text-[11px] font-semibold text-[#141916] hover:bg-[#ECE8E2]"
                     >
                       <Phone className="h-3.5 w-3.5" />
                       <span>Send via WhatsApp (8853584405)</span>
@@ -490,7 +534,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
 
             {/* Right: Offline Atelier Centre Info (Lucknow) */}
             <div className="space-y-4 lg:col-span-5">
-              <div className="overflow-hidden rounded-xl border border-[#E2E2DE] bg-white">
+              <div className="overflow-hidden rounded-xl border border-[#DCD6CC] bg-white">
                 <div className="aspect-[16/9] w-full overflow-hidden bg-[#161412]">
                   <img
                     src="/assets/aistudio/Luxury_Tailoring_Boutique_Interior_35bb7504.png"
@@ -499,29 +543,38 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   />
                 </div>
                 <div className="p-6">
-                  <h3 className="font-display text-2xl font-semibold text-[#141517]">
+                  <h3 className="font-display text-2xl font-semibold text-[#141916]">
                     Idrisian Bros · Lucknow Centre
                   </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5C6066]">
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#59605A]">
                     Visit our tailoring centre in Lucknow to inspect uncut suiting, shirting, and suit-length bolts in person, or call ahead to schedule an in-house home visit.
                   </p>
 
-                <div className="mt-5 space-y-4 border-t border-[#EFEFED] pt-5 text-xs">
+                <div className="mt-5 space-y-4 border-t border-[#ECE8E2] pt-5 text-xs">
                   <div className="flex items-start gap-2.5">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#162C25]" />
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1B271F]" />
                     <div>
-                      <p className="font-semibold text-[#141517]">Store &amp; Tailoring Centre Address</p>
-                      <p className="mt-0.5 leading-relaxed text-[#4F5359]">{STORE_CONTACT.address}</p>
+                      <p className="font-semibold text-[#141916]">Store &amp; Tailoring Centre Address</p>
+                      <p className="mt-0.5 leading-relaxed text-[#474D48]">{STORE_CONTACT.address}</p>
+                      <a
+                        href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 font-semibold text-[#1B271F] hover:underline"
+                      >
+                        <span>Visit our shop Lucknow</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-2.5">
-                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#162C25]" />
+                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#1B271F]" />
                     <div>
-                      <p className="font-semibold text-[#141517]">Phone &amp; WhatsApp Desk</p>
+                      <p className="font-semibold text-[#141916]">Phone &amp; WhatsApp Desk</p>
                       <a
                         href={`tel:+${STORE_CONTACT.phone.replace(/[^0-9]/g, '')}`}
-                        className="font-mono-tabular mt-0.5 inline-block text-sm font-semibold text-[#162C25] hover:underline"
+                        className="font-mono-tabular mt-0.5 inline-block text-sm font-semibold text-[#1B271F] hover:underline"
                       >
                         {STORE_CONTACT.phone}
                       </a>
@@ -529,28 +582,41 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   </div>
 
                   <div className="flex items-start gap-2.5">
-                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#162C25]" />
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#1B271F]" />
                     <div>
-                      <p className="font-semibold text-[#141517]">Order &amp; Appointment Email</p>
+                      <p className="font-semibold text-[#141916]">Order &amp; Appointment Email</p>
                       <a
                         href={`mailto:${STORE_CONTACT.email}`}
-                        className="mt-0.5 inline-block text-xs font-semibold text-[#162C25] hover:underline"
+                        className="mt-0.5 inline-block text-xs font-semibold text-[#1B271F] hover:underline"
                       >
                         {STORE_CONTACT.email}
                       </a>
-                      <p className="mt-1 text-[11px] text-[#5C6066]">
+                      <p className="mt-1 text-[11px] text-[#59605A]">
                         All online cloth orders, tailoring tickets, and measurement appointment requests are recorded in our centre database for {STORE_CONTACT.email}.
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[#E2E2DE] bg-[#F7F7F5] p-3.5 text-[11px] text-[#4F5359]">
-                    <p className="font-semibold text-[#141517]">Centre Hours &amp; Benches</p>
-                    <p className="font-mono-tabular mt-1">Mon – Sun · 10:30 AM – 8:30 PM</p>
-                    <p className="mt-1">
-                      Men’s Shirts, Trousers, Coats &amp; Suits · Full Womenswear Tailoring (Blazers, Dresses, Blouses, Kurtis &amp; Lehengas)
-                    </p>
+                  <div className="overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0]">
+                    <div className="grid grid-cols-12 items-center">
+                      <div className="col-span-4 aspect-[4/3] overflow-hidden bg-[#161412]">
+                        <img
+                          src="/assets/aistudio/pexels-thiago-araujo-2158404975-35598778_52c5d73e.jpg"
+                          alt="Tailoring and alterations bench with suiting fabric swatch books"
+                          className="h-full w-full object-cover object-center"
+                        />
+                      </div>
+                      <div className="col-span-8 p-3 text-[11px] text-[#474D48]">
+                        <p className="font-semibold text-[#141916]">Centre Hours &amp; Benches</p>
+                        <p className="font-mono-tabular mt-0.5">Mon – Sun · 10:30 AM – 8:30 PM</p>
+                        <p className="mt-0.5">
+                          Men’s, Women’s &amp; Kids’ Tailoring, Swatch Books &amp; Alterations
+                        </p>
+                      </div>
+                    </div>
                   </div>
+
+                  <LocationMapPicker mode="shop-view" compact />
                 </div>
                 </div>
               </div>
@@ -573,19 +639,19 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
               onLockDesk={onLockDesk}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4">
-              <div className="text-xs text-[#4F5359]">
-                <span className="font-semibold text-[#141517]">Order &amp; Appointment Database</span> · Routed to{' '}
-                <a href={`mailto:${STORE_CONTACT.email}`} className="font-medium text-[#162C25] hover:underline">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-4">
+              <div className="text-xs text-[#474D48]">
+                <span className="font-semibold text-[#141916]">Order &amp; Appointment Database</span> · Routed to{' '}
+                <a href={`mailto:${STORE_CONTACT.email}`} className="font-medium text-[#1B271F] hover:underline">
                   {STORE_CONTACT.email}
                 </a>{' '}
                 · Tel:{' '}
-                <span className="font-mono-tabular font-medium text-[#141517]">{STORE_CONTACT.phone}</span>
+                <span className="font-mono-tabular font-medium text-[#141916]">{STORE_CONTACT.phone}</span>
               </div>
               <button
                 type="button"
                 onClick={handleExportDb}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4D4CE] bg-white px-3.5 py-2 text-xs font-semibold text-[#141517] hover:bg-[#EFEFED]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CEC7BA] bg-white px-3.5 py-2 text-xs font-semibold text-[#141916] hover:bg-[#ECE8E2]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Export Database (JSON)</span>
@@ -595,15 +661,15 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
             {/* Tailoring & Cloth Orders Table */}
             <div>
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#141517]">
+                <h3 className="text-sm font-semibold text-[#141916]">
                   Active Cloth &amp; Tailoring Orders ({orders.length})
                 </h3>
-                <span className="text-xs text-[#5C6066]">Live status updates persist to server DB</span>
+                <span className="text-xs text-[#59605A]">Live status updates persist to server DB</span>
               </div>
 
-              <div className="mt-3 overflow-x-auto rounded-xl border border-[#E2E2DE]">
+              <div className="mt-3 overflow-x-auto rounded-xl border border-[#DCD6CC]">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-[#E2E2DE] bg-[#F7F7F5] text-[#5C6066]">
+                  <thead className="border-b border-[#DCD6CC] bg-[#F5F3F0] text-[#59605A]">
                     <tr>
                       <th className="px-4 py-3 font-medium">Order</th>
                       <th className="px-4 py-3 font-medium">Client</th>
@@ -613,27 +679,38 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       <th className="px-4 py-3 font-medium">Bench Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFEFED] bg-white">
+                  <tbody className="divide-y divide-[#ECE8E2] bg-white">
                     {orders.map((ord) => (
                       <tr key={ord.id}>
-                        <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141517]">
+                        <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141916]">
                           {ord.orderNumber}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-medium text-[#141517]">{ord.clientName}</div>
-                          <div className="font-mono-tabular text-[11px] text-[#5C6066]">{ord.phone}</div>
+                          <div className="font-medium text-[#141916]">{ord.clientName}</div>
+                          <div className="font-mono-tabular text-[11px] text-[#59605A]">{ord.phone}</div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-[#4F5359]">
-                          {ord.mode === 'online-home' ? 'Online · Home' : 'Offline · Centre'}
+                        <td className="px-4 py-3.5 text-[#474D48]">
+                          <div>{ord.mode === 'online-home' ? 'Online · Home' : 'Offline · Centre'}</div>
+                          {ord.locationCoords && (
+                            <a
+                              href={buildGoogleMapsPinUrl(ord.locationCoords)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#1B271F] hover:underline"
+                            >
+                              <MapPin className="h-3 w-3" />
+                              <span>Map Pin</span>
+                            </a>
+                          )}
                         </td>
-                        <td className="px-4 py-3.5 text-[#4F5359]">
-                          <div className="space-y-1">
+                        <td className="px-4 py-3.5 text-[#474D48]">
+                          <div className="space-y-1.5">
                             {ord.items.map((i) => {
                               if (i.kind === 'cloth') {
                                 return (
                                   <div key={i.id}>
-                                    <span className="font-medium text-[#141517]">{i.fabricName}</span>{' '}
-                                    <span className="text-[11px] text-[#5C6066]">
+                                    <span className="font-medium text-[#141916]">{i.fabricName}</span>{' '}
+                                    <span className="text-[11px] text-[#59605A]">
                                       ({i.sampleCode ? `${i.sampleCode} · ` : ''}
                                       {i.quantity} {i.unitLabel})
                                     </span>
@@ -641,19 +718,66 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                                 );
                               }
                               const extraCount = (i.customStyleDetails || []).length;
+                              const genderLabel =
+                                i.gender === 'women' ? 'Women' : i.gender === 'kids' ? 'Kids' : 'Men';
                               return (
-                                <div key={i.id}>
-                                  <span className="font-medium text-[#141517]">{i.garmentName}</span>{' '}
-                                  <span className="text-[11px] text-[#5C6066]">
-                                    ({i.gender === 'women' ? 'Women' : 'Men'} · {i.fabricName}
-                                    {extraCount > 0 ? ` · +${extraCount} custom styles` : ''})
-                                  </span>
+                                <div key={i.id} className="space-y-1">
+                                  <div>
+                                    <span className="font-medium text-[#141916]">{i.garmentName}</span>{' '}
+                                    <span className="text-[11px] text-[#59605A]">
+                                      ({genderLabel} · {i.fabricName}
+                                      {extraCount > 0 ? ` · +${extraCount} custom styles` : ''})
+                                    </span>
+                                  </div>
+                                  {(i.sketchDataUrl || i.referencePhotoDataUrl || i.locationCoords) && (
+                                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                      {i.sketchDataUrl && (
+                                        <a
+                                          href={i.sketchDataUrl}
+                                          download={`sketch-${ord.orderNumber}.png`}
+                                          className="inline-flex items-center gap-1.5 rounded border border-[#CEC7BA] bg-[#F5F3F0] px-1.5 py-0.5 text-[10px] font-medium text-[#141916] hover:bg-[#ECE8E2]"
+                                        >
+                                          <img
+                                            src={i.sketchDataUrl}
+                                            alt="Client sketch"
+                                            className="h-6 w-6 rounded object-cover border border-[#DCD6CC] bg-white"
+                                          />
+                                          <span>Sketch</span>
+                                        </a>
+                                      )}
+                                      {i.referencePhotoDataUrl && (
+                                        <a
+                                          href={i.referencePhotoDataUrl}
+                                          download={i.referencePhotoName || `photo-${ord.orderNumber}.jpg`}
+                                          className="inline-flex items-center gap-1.5 rounded border border-[#CEC7BA] bg-[#F5F3F0] px-1.5 py-0.5 text-[10px] font-medium text-[#141916] hover:bg-[#ECE8E2]"
+                                        >
+                                          <img
+                                            src={i.referencePhotoDataUrl}
+                                            alt="Client reference photo"
+                                            className="h-6 w-6 rounded object-cover border border-[#DCD6CC] bg-white"
+                                          />
+                                          <span>Photo</span>
+                                        </a>
+                                      )}
+                                      {i.locationCoords && (
+                                        <a
+                                          href={buildGoogleMapsPinUrl(i.locationCoords)}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1 text-[10px] font-medium text-[#1B271F] hover:underline"
+                                        >
+                                          <MapPin className="h-3 w-3" />
+                                          <span>Item Pin</span>
+                                        </a>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#4F5359]">
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#474D48]">
                           {ord.paymentMethod}
                         </td>
                         <td className="px-4 py-3.5">
@@ -661,7 +785,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                             aria-label={`Status for ${ord.orderNumber}`}
                             value={ord.status}
                             onChange={(e) => onUpdateOrderStatus(ord.id, e.target.value as OrderStatus)}
-                            className="h-8 rounded-md border border-[#D4D4CE] bg-[#F7F7F5] px-2 text-xs font-medium text-[#141517] focus:border-[#162C25] focus:outline-none"
+                            className="h-8 rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-2 text-xs font-medium text-[#141916] focus:border-[#1B271F] focus:outline-none"
                           >
                             {ORDER_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -680,17 +804,17 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
             {/* Measurement Visits Database Table */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold text-[#141517]">
+                <h3 className="text-sm font-semibold text-[#141916]">
                   Appointment Requests Database ({appointments.length})
                 </h3>
-                <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-0.5">
+                <div className="inline-flex rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-0.5">
                   {(['all', 'Scheduled', 'Measured', 'Completed', 'Cancelled'] as const).map((f) => (
                     <button
                       key={f}
                       type="button"
                       onClick={() => setApptFilter(f)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                        apptFilter === f ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
+                        apptFilter === f ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
                       }`}
                     >
                       {f === 'all' ? 'All' : f}
@@ -698,9 +822,9 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   ))}
                 </div>
               </div>
-              <div className="mt-3 overflow-x-auto rounded-xl border border-[#E2E2DE]">
+              <div className="mt-3 overflow-x-auto rounded-xl border border-[#DCD6CC]">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-[#E2E2DE] bg-[#F7F7F5] text-[#5C6066]">
+                  <thead className="border-b border-[#DCD6CC] bg-[#F5F3F0] text-[#59605A]">
                     <tr>
                       <th className="px-4 py-3 font-medium">Ref</th>
                       <th className="px-4 py-3 font-medium">Client</th>
@@ -711,32 +835,43 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       <th className="px-4 py-3 font-medium text-right">Manage</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EFEFED] bg-white">
+                  <tbody className="divide-y divide-[#ECE8E2] bg-white">
                     {appointments
                       .filter((a) => apptFilter === 'all' || a.status === apptFilter)
                       .map((appt) => (
                         <tr key={appt.id}>
-                          <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141517]">
+                          <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141916]">
                             {appt.bookingRef}
                           </td>
                           <td className="px-4 py-3.5">
-                            <div className="font-medium text-[#141517]">{appt.clientName}</div>
-                            <div className="font-mono-tabular text-[11px] text-[#5C6066]">{appt.phone}</div>
+                            <div className="font-medium text-[#141916]">{appt.clientName}</div>
+                            <div className="font-mono-tabular text-[11px] text-[#59605A]">{appt.phone}</div>
                           </td>
-                          <td className="px-4 py-3.5 text-[#4F5359]">
+                          <td className="px-4 py-3.5 text-[#474D48]">
                             <div>
                               {appt.mode === 'online-home' ? 'Online Home Visit' : 'Offline Centre Table'} ·{' '}
-                              {appt.gender === 'women' ? 'Women' : 'Men'}
+                              {appt.gender === 'women' ? 'Women' : appt.gender === 'kids' ? 'Kids' : 'Men'}
                             </div>
                             <div className="truncate max-w-[220px] text-[11px] text-[#6B7075]">
                               {appt.mode === 'online-home' ? appt.address : appt.centreBranch}
                             </div>
+                            {appt.locationCoords && (
+                              <a
+                                href={buildGoogleMapsPinUrl(appt.locationCoords)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#1B271F] hover:underline"
+                              >
+                                <MapPin className="h-3 w-3" />
+                                <span>View Map Pin</span>
+                              </a>
+                            )}
                           </td>
-                          <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 text-[#4F5359]">
+                          <td className="font-mono-tabular whitespace-nowrap px-4 py-3.5 text-[#474D48]">
                             <div>{appt.preferredDate}</div>
                             <div className="text-[11px] text-[#6B7075]">{appt.timeSlot}</div>
                           </td>
-                          <td className="px-4 py-3.5 text-[#4F5359]">
+                          <td className="px-4 py-3.5 text-[#474D48]">
                             {appt.garmentsInterested.join(', ') || 'General Fitting'}
                           </td>
                           <td className="px-4 py-3.5">
@@ -749,7 +884,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                                   e.target.value as AppointmentBooking['status']
                                 )
                               }
-                              className="h-8 rounded-md border border-[#D4D4CE] bg-[#F7F7F5] px-2 text-xs font-medium text-[#141517] focus:border-[#162C25] focus:outline-none"
+                              className="h-8 rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-2 text-xs font-medium text-[#141916] focus:border-[#1B271F] focus:outline-none"
                             >
                               {(['Scheduled', 'Measured', 'Completed', 'Cancelled'] as const).map((st) => (
                                 <option key={st} value={st}>
@@ -764,7 +899,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                                 href={buildAppointmentMailto(appt)}
                                 title={`Email ${STORE_CONTACT.email}`}
                                 aria-label={`Send email for ${appt.bookingRef}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#162C25] hover:bg-[#EFEFED]"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#1B271F] hover:bg-[#ECE8E2]"
                               >
                                 <Mail className="h-3.5 w-3.5" />
                               </a>
@@ -773,7 +908,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                                 onClick={() => handleResendSmtp(appt.id)}
                                 disabled={resendingId === appt.id}
                                 title="Retry server SMTP dispatch"
-                                className="rounded-md border border-[#D4D4CE] px-2 py-1 text-[11px] font-medium text-[#141517] hover:bg-[#EFEFED] disabled:opacity-50"
+                                className="rounded-md border border-[#CEC7BA] px-2 py-1 text-[11px] font-medium text-[#141916] hover:bg-[#ECE8E2] disabled:opacity-50"
                               >
                                 {resendingId === appt.id ? 'Sending' : 'SMTP'}
                               </button>

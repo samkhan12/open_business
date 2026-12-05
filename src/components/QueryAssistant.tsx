@@ -58,7 +58,7 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
     {
       id: 'welcome',
       role: 'assistant',
-      text: `Hello from Idrisian Bros! I am your full AI Tailoring Assistant. Ask me to recommend cloths, design any men’s or women’s outfit, add samples to your bag, book a home or shop visit, check saved orders, or switch languages — or contact ${STORE_CONTACT.email} / 8853584405.`,
+      text: `Hello from Idrisian Bros! I am your full AI Tailoring Assistant. Ask me to recommend cloth types or samples, design any men’s, women’s, or kids’ outfit, add items to your bag, book a home or Lucknow shop visit, check saved orders, or switch languages — or contact ${STORE_CONTACT.email} / 8853584405.`,
     },
   ]);
 
@@ -185,7 +185,7 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-lg bg-[#162C25] px-4 py-3 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#1E3B32]"
+          className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-lg bg-[#1B271F] px-4 py-3 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#27392D]"
         >
           <Sparkles className="h-4 w-4" />
           <span>{t.assistantBtn} · AI</span>
@@ -194,12 +194,12 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
 
       {open && (
         <div
-          className="fixed right-4 bottom-4 z-50 flex h-[540px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-[#D4D4CE] bg-white shadow-2xl"
+          className="fixed right-4 bottom-4 z-50 flex h-[540px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-[#CEC7BA] bg-white shadow-2xl"
           role="dialog"
           aria-label="Idrisian Bros AI Assistant"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#E2E2DE] bg-[#162C25] px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-[#DCD6CC] bg-[#1B271F] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-white/90" />
               <div>
@@ -218,26 +218,26 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
           </div>
 
           {/* Direct Contact Redirect Strip */}
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E2E2DE] bg-[#F7F7F5] px-3 py-2">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#DCD6CC] bg-[#F5F3F0] px-3 py-2">
             <a
               href={mailtoRedirect}
-              className="inline-flex items-center gap-1 rounded-md border border-[#D4D4CE] bg-white px-2 py-1 text-[11px] font-medium text-[#141517] hover:bg-[#EFEFED]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#CEC7BA] bg-white px-2 py-1 text-[11px] font-medium text-[#141916] hover:bg-[#ECE8E2]"
             >
-              <Mail className="h-3 w-3 text-[#162C25]" />
+              <Mail className="h-3 w-3 text-[#1B271F]" />
               <span>Email {STORE_CONTACT.email}</span>
             </a>
             <a
               href="tel:+918853584405"
-              className="inline-flex items-center gap-1 rounded-md border border-[#D4D4CE] bg-white px-2 py-1 font-mono-tabular text-[11px] font-medium text-[#141517] hover:bg-[#EFEFED]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#CEC7BA] bg-white px-2 py-1 font-mono-tabular text-[11px] font-medium text-[#141916] hover:bg-[#ECE8E2]"
             >
-              <Phone className="h-3 w-3 text-[#162C25]" />
+              <Phone className="h-3 w-3 text-[#1B271F]" />
               <span>8853584405</span>
             </a>
             <a
               href={whatsappRedirect}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-[#162C25]/30 bg-white px-2 py-1 text-[11px] font-medium text-[#162C25] hover:bg-[#EFEFED]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#1B271F]/30 bg-white px-2 py-1 text-[11px] font-medium text-[#1B271F] hover:bg-[#ECE8E2]"
             >
               <span>WhatsApp</span>
             </a>
@@ -250,15 +250,15 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
                 key={msg.id}
                 className={`rounded-lg px-3.5 py-2.5 leading-relaxed whitespace-pre-line ${
                   msg.role === 'user'
-                    ? 'ml-8 bg-[#162C25] text-white'
+                    ? 'ml-8 bg-[#1B271F] text-white'
                     : msg.role === 'error'
-                      ? 'mr-4 border border-amber-200 bg-amber-50 text-[#141517]'
-                      : 'mr-6 border border-[#E2E2DE] bg-[#F7F7F5] text-[#141517]'
+                      ? 'mr-4 border border-amber-200 bg-amber-50 text-[#141916]'
+                      : 'mr-6 border border-[#DCD6CC] bg-[#F5F3F0] text-[#141916]'
                 }`}
               >
                 <div>{msg.text}</div>
                 {msg.actionsTaken && msg.actionsTaken.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-[#E2E2DE] pt-1.5 text-[11px] font-medium text-[#162C25]">
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-[#DCD6CC] pt-1.5 text-[11px] font-medium text-[#1B271F]">
                     {msg.actionsTaken.map((act) => (
                       <span key={act} className="inline-flex items-center gap-1">
                         <Check className="h-3 w-3 shrink-0" />
@@ -271,14 +271,14 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
             ))}
 
             {loading && (
-              <div className="mr-6 rounded-lg border border-[#E2E2DE] bg-[#F7F7F5] px-3.5 py-2.5 text-[#5C6066]">
+              <div className="mr-6 rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] px-3.5 py-2.5 text-[#59605A]">
                 Working on your request...
               </div>
             )}
 
             {messages.length <= 2 && (
               <div className="pt-1">
-                <p className="mb-1.5 text-[11px] font-medium text-[#5C6066]">
+                <p className="mb-1.5 text-[11px] font-medium text-[#59605A]">
                   Try asking me to do anything
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -287,7 +287,7 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
                       key={q}
                       type="button"
                       onClick={() => sendQuery(q)}
-                      className="rounded-md border border-[#D4D4CE] bg-white px-2.5 py-1.5 text-left text-[11px] font-medium text-[#141517] hover:bg-[#EFEFED]"
+                      className="rounded-md border border-[#CEC7BA] bg-white px-2.5 py-1.5 text-left text-[11px] font-medium text-[#141916] hover:bg-[#ECE8E2]"
                     >
                       {q}
                     </button>
@@ -303,7 +303,7 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
               e.preventDefault();
               sendQuery(input);
             }}
-            className="flex items-center gap-2 border-t border-[#E2E2DE] bg-white p-3"
+            className="flex items-center gap-2 border-t border-[#DCD6CC] bg-white p-3"
           >
             <input
               type="text"
@@ -311,13 +311,13 @@ export const QueryAssistant: React.FC<QueryAssistantProps> = ({
               onChange={(e) => setInput(e.target.value)}
               placeholder={t.assistantPlaceholder}
               aria-label="Ask Idrisian Bros AI Assistant"
-              className="h-9 flex-1 rounded-lg border border-[#D4D4CE] px-3 text-xs focus:border-[#162C25] focus:outline-none"
+              className="h-9 flex-1 rounded-lg border border-[#CEC7BA] px-3 text-xs focus:border-[#1B271F] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Send message"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#162C25] text-white hover:bg-[#1E3B32] disabled:opacity-50"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#1B271F] text-white hover:bg-[#27392D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Globe, Home, MapPin, Menu, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, Globe, Home, MapPin, Menu, ShoppingBag, X } from 'lucide-react';
 import { AppointmentsAndDesk } from './components/AppointmentsAndDesk';
 import { BagDrawer } from './components/BagDrawer';
 import { ClothVault } from './components/ClothVault';
-import { FaqSection } from './components/FaqSection';
-import { MeasurementVault } from './components/MeasurementVault';
+import { buildGoogleMapsPinUrl, MapsRootProvider } from './components/LocationMapPicker';
 import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
-import { FABRIC_CATALOG, GARMENT_TEMPLATES } from './data/catalog';
+import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
 import { getLanguageMeta, getTranslations, SUPPORTED_LANGUAGES } from './i18n/translations';
 import type {
   AppointmentBooking,
@@ -18,6 +17,7 @@ import type {
   CartItem,
   FabricItem,
   LanguageCode,
+  LocationCoords,
   MeasurementProfile,
   OrderRecord,
   OrderStatus,
@@ -43,8 +43,16 @@ export function App() {
   const langMeta = getLanguageMeta(lang);
 
   const [serviceMode, setServiceMode] = useState<ServiceMode>('online-home');
+  const [clothGalleryAudience, setClothGalleryAudience] = useState<AudienceGender>('men');
   const [bagOpen, setBagOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuota = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
+  }, []);
 
   const [profiles, setProfiles] = useState<MeasurementProfile[]>([]);
   const [appointments, setAppointments] = useState<AppointmentBooking[]>([]);
@@ -237,9 +245,9 @@ export function App() {
     document.getElementById('tailoring-studio')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleApplyProfileToStudio = (profile: MeasurementProfile) => {
-    setPreselectedProfile(profile);
-    document.getElementById('tailoring-studio')?.scrollIntoView({ behavior: 'smooth' });
+  const handleBrowseAudience = (audience: AudienceGender) => {
+    setClothGalleryAudience(audience);
+    setMobileMenuOpen(false);
   };
 
   const handleAddTailoringToCart = (item: TailoringCartItem) => {
@@ -333,6 +341,7 @@ export function App() {
     phone: string;
     email: string;
     address: string;
+    locationCoords?: LocationCoords;
     centreBranch?: string;
     paymentMethod: 'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery';
     subtotal: number;
@@ -360,6 +369,7 @@ export function App() {
     phone: string;
     email: string;
     address: string;
+    locationCoords?: LocationCoords;
     centreBranch?: string;
     paymentMethod: 'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery';
     item: TailoringCartItem;
@@ -373,6 +383,7 @@ export function App() {
         phone: payload.phone,
         email: payload.email,
         address: payload.address,
+        locationCoords: payload.locationCoords,
         centreBranch: payload.centreBranch,
         paymentMethod: payload.paymentMethod,
         subtotal: 0,
@@ -489,37 +500,72 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F7F5] text-[#141517]">
-      {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-[#E2E2DE] bg-[#F7F7F5]/95 backdrop-blur-sm">
+    <MapsRootProvider>
+      <div className="min-h-screen bg-[#F5F3F0] text-[#141916]">
+        {quotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
+        {/* Strict 3-Zone Top Navigation Bar (Deep Savile Forest Green) */}
+      <header className="sticky top-0 z-40 border-b border-[#C5A572]/25 bg-[#1B271F]/95 text-[#F5F3F0] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-8 px-6 lg:px-8">
           {/* Zone 1: Single text element wordmark */}
           <a
             href="#top"
-            className="font-display text-2xl font-semibold tracking-tight text-[#141517] whitespace-nowrap shrink-0"
+            className="font-display text-2xl font-semibold tracking-tight text-[#F5F3F0] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
           >
             Idrisian Bros
           </a>
 
-          {/* Zone 2: 5 concise single-line text links */}
+          {/* Zone 2: 5 concise single-line text links with champagne underline */}
           <nav
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#4F5359]"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-[#F5F3F0]/85"
             aria-label="Primary Navigation"
           >
-            <a href="#cloth-vault" className="hover:text-[#141517] transition-colors whitespace-nowrap shrink-0">
-              {t.navCloths}
+            <a
+              href="#cloth-category-gallery"
+              onClick={() => handleBrowseAudience('men')}
+              className="nav-link-editorial hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              {t.navMen}
             </a>
-            <a href="#tailoring-studio" className="hover:text-[#141517] transition-colors whitespace-nowrap shrink-0">
+            <a
+              href="#cloth-category-gallery"
+              onClick={() => handleBrowseAudience('women')}
+              className="nav-link-editorial hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              {t.navWomen}
+            </a>
+            <a
+              href="#cloth-category-gallery"
+              onClick={() => handleBrowseAudience('kids')}
+              className="nav-link-editorial hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              {t.navKids}
+            </a>
+            <a
+              href="#tailoring-studio"
+              className="nav-link-editorial hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
               {t.navTailoring}
             </a>
-            <a href="#measurement-vault" className="hover:text-[#141517] transition-colors whitespace-nowrap shrink-0">
-              {t.navSizes}
-            </a>
-            <a href="#appointments-desk" className="hover:text-[#141517] transition-colors whitespace-nowrap shrink-0">
+            <a
+              href="#appointments-desk"
+              className="nav-link-editorial hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
               {t.navVisit}
-            </a>
-            <a href="#faqs" className="hover:text-[#141517] transition-colors whitespace-nowrap shrink-0">
-              {t.navHelp}
             </a>
           </nav>
 
@@ -528,7 +574,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setBagOpen(true)}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#162C25] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E3B32] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#F5F3F0] px-4 py-2 text-xs font-semibold text-[#1B271F] shadow-xs transition-colors hover:bg-[#E7D3B0] hover:text-[#111914] whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               <span>
@@ -540,7 +586,7 @@ export function App() {
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4D4CE] bg-white text-[#141517] md:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C5A572]/35 bg-[#111914]/60 text-[#F5F3F0] md:hidden"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -549,22 +595,42 @@ export function App() {
 
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <nav className="border-t border-[#E2E2DE] bg-white px-6 py-4 md:hidden">
-            <div className="flex flex-col gap-3 text-sm font-medium text-[#141517]">
-              <a href="#cloth-vault" onClick={() => setMobileMenuOpen(false)}>
-                {t.navCloths}
+          <nav className="border-t border-[#C5A572]/20 bg-[#1B271F] px-6 py-4 md:hidden">
+            <div className="flex flex-col gap-3 text-sm font-medium text-[#F5F3F0]">
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('men')}
+                className="hover:text-[#E5C99B]"
+              >
+                {t.navMen}
               </a>
-              <a href="#tailoring-studio" onClick={() => setMobileMenuOpen(false)}>
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('women')}
+                className="hover:text-[#E5C99B]"
+              >
+                {t.navWomen}
+              </a>
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('kids')}
+                className="hover:text-[#E5C99B]"
+              >
+                {t.navKids}
+              </a>
+              <a
+                href="#tailoring-studio"
+                onClick={() => setMobileMenuOpen(false)}
+                className="hover:text-[#E5C99B]"
+              >
                 {t.navTailoring}
               </a>
-              <a href="#measurement-vault" onClick={() => setMobileMenuOpen(false)}>
-                {t.navSizes}
-              </a>
-              <a href="#appointments-desk" onClick={() => setMobileMenuOpen(false)}>
+              <a
+                href="#appointments-desk"
+                onClick={() => setMobileMenuOpen(false)}
+                className="hover:text-[#E5C99B]"
+              >
                 {t.navVisit}
-              </a>
-              <a href="#faqs" onClick={() => setMobileMenuOpen(false)}>
-                {t.navHelp}
               </a>
             </div>
           </nav>
@@ -572,31 +638,35 @@ export function App() {
       </header>
 
       <main id="top">
-        {/* Hero Top Section with Full Uncropped Bespoke Showroom Background */}
-        <section className="relative overflow-hidden border-b border-[#2A221B] bg-[#120D09]">
+        {/* Hero Top Section with Full Uncropped Showroom Motion & Deep Forest Contrast */}
+        <section className="relative overflow-hidden border-b border-[#C5A572]/25 bg-[#111914]">
           <img
             src="/assets/aistudio/bgimage_6aae7081.png"
             alt="Idrisian Bros bespoke tailoring showroom with tailored suits and suiting cloth shelves"
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain object-top sm:object-center"
+            className="animate-hero-kenburns pointer-events-none absolute inset-0 h-full w-full origin-top object-contain sm:origin-center"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#120D09]/25"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111914]/55 via-[#1B271F]/20 to-[#111914]/45"
+          />
+          <div
+            aria-hidden="true"
+            className="animate-atelier-sheen pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,rgba(197,165,114,0.16),transparent_60%)]"
           />
 
           <div className="relative z-10 mx-auto max-w-[1280px] px-6 py-10 lg:px-8 lg:py-12">
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
-              {/* Left Translucent Copy, Language Switcher & Service Mode Control */}
-              <div className="flex flex-col justify-between rounded-xl border border-white/25 bg-[#120D09]/45 p-6 text-white shadow-2xl backdrop-blur-[3px] sm:p-8 lg:col-span-6">
+              {/* Left Frosted Savile Forest Glass Copy, Language Switcher & Service Mode Control */}
+              <div className="animate-hero-reveal flex flex-col justify-between rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/62 p-6 text-[#F5F3F0] shadow-2xl backdrop-blur-[4px] sm:p-8 lg:col-span-6">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs font-medium tracking-[0.08em] uppercase text-amber-200 [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
+                    <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#E5C99B] [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
                       {t.heroEyebrow}
                     </p>
 
                     {/* Globalization Multi-Language Switcher */}
-                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 bg-[#120D09]/60 px-2.5 py-1">
-                      <Globe className="h-3.5 w-3.5 text-amber-200 shrink-0" />
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#C5A572]/35 bg-[#111914]/70 px-2.5 py-1">
+                      <Globe className="h-3.5 w-3.5 text-[#E5C99B] shrink-0" />
                       <label htmlFor="site-lang-top" className="sr-only">
                         {t.languageLabel}
                       </label>
@@ -604,10 +674,10 @@ export function App() {
                         id="site-lang-top"
                         value={lang}
                         onChange={(e) => setLang(e.target.value as LanguageCode)}
-                        className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+                        className="bg-transparent text-xs font-semibold text-[#F5F3F0] focus:outline-none cursor-pointer"
                       >
                         {SUPPORTED_LANGUAGES.map((l) => (
-                          <option key={l.code} value={l.code} className="bg-[#161412] text-white">
+                          <option key={l.code} value={l.code} className="bg-[#1B271F] text-[#F5F3F0]">
                             {l.nativeLabel} ({l.label})
                           </option>
                         ))}
@@ -616,26 +686,26 @@ export function App() {
                   </div>
 
                   <h1
-                    className="font-display mt-3 font-semibold leading-[1.08] tracking-tight text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.75)] [text-wrap:balance]"
+                    className="font-display mt-3 font-semibold leading-[1.08] tracking-tight text-[#F5F3F0] [text-shadow:0_2px_14px_rgba(0,0,0,0.75)] [text-wrap:balance]"
                     style={{ fontSize: 'clamp(2.05rem, 3.4vw, 3.1rem)' }}
                   >
                     {t.heroTitle}
                   </h1>
-                  <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/95 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] sm:text-base">
+                  <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#F5F3F0]/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] sm:text-base">
                     {t.heroSubtitle}
                   </p>
 
                   {/* Dual-Mode Service Switcher */}
-                  <div className="mt-6 rounded-xl border border-white/25 bg-[#120D09]/40 p-4">
-                    <p className="text-xs font-semibold text-amber-100">{t.serviceModeTitle}</p>
+                  <div className="mt-6 rounded-xl border border-[#C5A572]/30 bg-[#111914]/55 p-4">
+                    <p className="text-xs font-semibold text-[#E5C99B]">{t.serviceModeTitle}</p>
                     <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         type="button"
                         onClick={() => setServiceMode('online-home')}
                         className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                           serviceMode === 'online-home'
-                            ? 'border-amber-300/80 bg-[#162C25]/90 text-white'
-                            : 'border-white/30 bg-[#120D09]/45 text-white/90 hover:bg-white/15'
+                            ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F] shadow-xs'
+                            : 'border-white/25 bg-[#1B271F]/60 text-[#F5F3F0] hover:border-[#C5A572]/60 hover:bg-[#1B271F]'
                         }`}
                       >
                         <Home className="h-4 w-4 shrink-0" />
@@ -646,31 +716,43 @@ export function App() {
                         onClick={() => setServiceMode('offline-centre')}
                         className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                           serviceMode === 'offline-centre'
-                            ? 'border-amber-300/80 bg-[#162C25]/90 text-white'
-                            : 'border-white/30 bg-[#120D09]/45 text-white/90 hover:bg-white/15'
+                            ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F] shadow-xs'
+                            : 'border-white/25 bg-[#1B271F]/60 text-[#F5F3F0] hover:border-[#C5A572]/60 hover:bg-[#1B271F]'
                         }`}
                       >
                         <MapPin className="h-4 w-4 shrink-0" />
                         <span>{t.shopVisitBtn}</span>
                       </button>
                     </div>
-                    <p className="mt-2.5 text-xs text-white/85">
-                      {serviceMode === 'online-home' ? t.homeVisitDesc : t.shopVisitDesc}
-                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F5F3F0]/85">
+                      <span>
+                        {serviceMode === 'online-home' ? t.homeVisitDesc : t.shopVisitDesc}
+                      </span>
+                      <a
+                        href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-[#E5C99B] underline decoration-[#C5A572]/60 underline-offset-2 hover:text-white"
+                      >
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                        <span>Visit our shop Lucknow</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    </div>
                   </div>
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <a
                     href="#tailoring-studio"
-                    className="inline-flex items-center gap-2 rounded-lg bg-white/95 px-5 py-3 text-sm font-semibold text-[#141517] shadow-md transition-colors hover:bg-amber-50"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#F5F3F0] px-5 py-3 text-sm font-semibold text-[#1B271F] shadow-md transition-colors hover:bg-[#E7D3B0]"
                   >
                     <span>{t.ctaStartDesign}</span>
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
                     href="#cloth-vault"
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/35 bg-[#120D09]/45 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#C5A572]/45 bg-[#111914]/55 px-5 py-3 text-sm font-semibold text-[#F5F3F0] transition-colors hover:border-[#C5A572] hover:bg-[#1B271F]/80"
                   >
                     <span>{t.ctaBrowseCloths}</span>
                   </a>
@@ -678,20 +760,30 @@ export function App() {
               </div>
 
               {/* Right Unobstructed View of the Showroom */}
-              <div className="flex min-h-[200px] flex-col justify-end p-2 lg:col-span-6 lg:min-h-[380px] lg:items-end">
-                <div className="max-w-sm rounded-lg border border-white/25 bg-[#120D09]/55 px-4 py-3 text-white backdrop-blur-[3px]">
-                  <p className="text-[11px] font-medium tracking-[0.08em] uppercase text-amber-200">
+              <div className="animate-hero-reveal-delay-1 flex min-h-[200px] flex-col justify-end p-2 lg:col-span-6 lg:min-h-[380px] lg:items-end">
+                <div className="max-w-sm rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/72 px-4 py-3 text-[#F5F3F0] backdrop-blur-[4px] transition-colors hover:border-[#C5A572]/70">
+                  <p className="text-[11px] font-medium tracking-[0.1em] uppercase text-[#E5C99B]">
                     Idrisian Bros · Lucknow Showroom
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-white/90">
+                  <p className="mt-1 text-xs leading-relaxed text-[#F5F3F0]/90">
                     Dandaiya Bazaar, Sharma Market · Custom Suiting, Shirting, Coats &amp; Ceremonial Wear
                   </p>
+                  <a
+                    href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5C99B] hover:text-white hover:underline"
+                  >
+                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    <span>Visit our shop Lucknow</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
                 </div>
               </div>
             </div>
 
             {/* 4-Column Translucent Service Strip below Hero Split */}
-            <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="animate-hero-reveal-delay-2 mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { num: '01.', title: t.pillar1Title, body: t.pillar1Body },
                 { num: '02.', title: t.pillar2Title, body: t.pillar2Body },
@@ -700,29 +792,20 @@ export function App() {
               ].map((item) => (
                 <div
                   key={item.num}
-                  className="rounded-xl border border-white/25 bg-[#120D09]/45 p-4 text-white backdrop-blur-[3px]"
+                  className="rounded-xl border border-[#C5A572]/25 bg-[#1B271F]/68 p-4 text-[#F5F3F0] backdrop-blur-[4px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C5A572]/60 hover:bg-[#1B271F]/80"
                 >
-                  <p className="font-mono-tabular text-xs font-medium text-amber-200">{item.num}</p>
-                  <h2 className="mt-1 text-sm font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]">
+                  <p className="font-mono-tabular text-xs font-medium text-[#E5C99B]">{item.num}</p>
+                  <h2 className="mt-1 text-sm font-semibold text-[#F5F3F0] [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]">
                     {item.title}
                   </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-white/85">{item.body}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#F5F3F0]/85">{item.body}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 1: Cloth Vault & Visual Style Guide */}
-        <ClothVault
-          lang={lang}
-          serviceMode={serviceMode}
-          onAddClothToCart={handleAddClothToCart}
-          onTailorWithFabric={handleTailorWithFabric}
-          onCustomizeCategory={handleCustomizeCategory}
-        />
-
-        {/* Section 2: Bespoke Tailoring Studio */}
+        {/* Section 1: Bespoke Tailoring Process (Step 1 -> Step 5) */}
         <TailoringStudio
           lang={lang}
           serviceMode={serviceMode}
@@ -737,25 +820,21 @@ export function App() {
           onSaveProfile={handleSaveProfile}
         />
 
-        {/* Section 3: Saved Measurement Vault (Owner Only) */}
-        <MeasurementVault
+        {/* Section 2: Cloths, Categories & Samples */}
+        <ClothVault
           lang={lang}
-          isOwner={Boolean(ownerToken && authStatus?.authenticated)}
-          authStatus={authStatus}
-          profiles={profiles}
-          onSaveProfile={handleSaveProfile}
-          onDeleteProfile={handleDeleteProfile}
-          onApplyProfileToStudio={handleApplyProfileToStudio}
-          onOwnerLogin={handleOwnerLogin}
-          onOwnerSetup={handleOwnerSetup}
-          onOpenCredentialManager={() => setCredentialModalOpen(true)}
-          onLockDesk={handleLockDesk}
+          serviceMode={serviceMode}
+          categoryGalleryTab={clothGalleryAudience}
+          onChangeCategoryGalleryTab={setClothGalleryAudience}
+          onAddClothToCart={handleAddClothToCart}
+          onTailorWithFabric={handleTailorWithFabric}
+          onCustomizeCategory={handleCustomizeCategory}
         />
 
-        {/* Section 4: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
+        {/* Section 3: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
         {loadingState ? (
-          <section className="border-t border-[#E2E2DE] bg-white py-16">
-            <div className="mx-auto max-w-[1280px] px-6 text-sm text-[#5C6066] lg:px-8">
+          <section className="border-t border-[#DCD6CC] bg-white py-16">
+            <div className="mx-auto max-w-[1280px] px-6 text-sm text-[#59605A] lg:px-8">
               Loading tailoring desk...
             </div>
           </section>
@@ -778,64 +857,83 @@ export function App() {
             onLockDesk={handleLockDesk}
           />
         )}
-
-        {/* Section 5: Frequently Asked Questions */}
-        <FaqSection lang={lang} />
       </main>
 
-      {/* Clean Architectural Footer with Copyright & Language Switcher */}
-      <footer className="border-t border-[#E2E2DE] bg-[#F7F7F5] py-10">
+      {/* Deep Savile Forest Footer with Cream Ink & Champagne Gold Accents */}
+      <footer className="border-t border-[#C5A572]/25 bg-[#1B271F] py-12 text-[#F5F3F0]">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-6 text-xs text-[#5C6066] lg:flex-row lg:items-center">
+          <div className="flex flex-col justify-between gap-6 text-xs text-[#F5F3F0]/75 lg:flex-row lg:items-center">
             <div className="space-y-1.5">
               <div>
-                <span className="font-display text-base font-semibold text-[#141517]">Idrisian Bros</span>
-                <span className="mx-2" aria-hidden="true">
+                <span className="font-display text-lg font-semibold text-[#F5F3F0]">Idrisian Bros</span>
+                <span className="mx-2 text-[#C5A572]" aria-hidden="true">
                   ·
                 </span>
-                <span>{t.footerTagline}</span>
+                <span className="text-[#F5F3F0]/85">{t.footerTagline}</span>
               </div>
-              <p className="text-xs text-[#4F5359]">
+              <p className="text-xs text-[#F5F3F0]/80">
                 Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021 ·{' '}
-                <a href="tel:+918853584405" className="font-mono-tabular font-medium text-[#141517] hover:underline">
+                <a
+                  href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#E5C99B] hover:text-white hover:underline"
+                >
+                  <MapPin className="h-3 w-3" />
+                  <span>Visit our shop Lucknow</span>
+                </a>{' '}
+                ·{' '}
+                <a href="tel:+918853584405" className="font-mono-tabular font-medium text-[#F5F3F0] hover:text-[#E5C99B] hover:underline">
                   91-8853584405
                 </a>{' '}
                 ·{' '}
-                <a href="mailto:khansamuel678@gmail.com" className="font-medium text-[#141517] hover:underline">
+                <a href="mailto:khansamuel678@gmail.com" className="font-medium text-[#F5F3F0] hover:text-[#E5C99B] hover:underline">
                   khansamuel678@gmail.com
                 </a>
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6">
-              <a href="#cloth-vault" className="hover:text-[#141517]">
-                {t.navCloths}
+            <div className="flex flex-wrap items-center gap-6 text-[#F5F3F0]/85">
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('men')}
+                className="nav-link-editorial hover:text-white"
+              >
+                {t.navMen}
               </a>
-              <a href="#tailoring-studio" className="hover:text-[#141517]">
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('women')}
+                className="nav-link-editorial hover:text-white"
+              >
+                {t.navWomen}
+              </a>
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('kids')}
+                className="nav-link-editorial hover:text-white"
+              >
+                {t.navKids}
+              </a>
+              <a href="#tailoring-studio" className="nav-link-editorial hover:text-white">
                 {t.navTailoring}
               </a>
-              <a href="#measurement-vault" className="hover:text-[#141517]">
-                {t.navSizes}
-              </a>
-              <a href="#appointments-desk" className="hover:text-[#141517]">
+              <a href="#appointments-desk" className="nav-link-editorial hover:text-white">
                 {t.navVisit}
-              </a>
-              <a href="#faqs" className="hover:text-[#141517]">
-                {t.navHelp}
               </a>
             </div>
           </div>
 
           {/* Bottom Copyright & Language Bar */}
-          <div className="mt-8 flex flex-col justify-between gap-4 border-t border-[#E2E2DE] pt-6 text-xs text-[#5C6066] sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/15 pt-6 text-xs text-[#F5F3F0]/75 sm:flex-row sm:items-center">
             <p>
-              &copy; {new Date().getFullYear()} <strong className="font-semibold text-[#141517]">Idrisian Bros</strong>.{' '}
+              &copy; {new Date().getFullYear()} <strong className="font-semibold text-[#F5F3F0]">Idrisian Bros</strong>.{' '}
               {t.footerCopyright}
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Globe className="h-3.5 w-3.5 text-[#162C25]" />
-              <span className="font-medium text-[#141517]">{t.languageLabel}:</span>
+              <Globe className="h-3.5 w-3.5 text-[#E5C99B]" />
+              <span className="font-medium text-[#F5F3F0]">{t.languageLabel}:</span>
               <div className="inline-flex flex-wrap items-center gap-1">
                 {SUPPORTED_LANGUAGES.map((l) => (
                   <button
@@ -844,8 +942,8 @@ export function App() {
                     onClick={() => setLang(l.code)}
                     className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                       lang === l.code
-                        ? 'border-[#162C25] bg-[#162C25] text-white'
-                        : 'border-[#D4D4CE] bg-white text-[#4F5359] hover:text-[#141517]'
+                        ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F]'
+                        : 'border-white/20 bg-[#111914]/50 text-[#F5F3F0]/85 hover:border-[#C5A572]/60 hover:text-white'
                     }`}
                   >
                     {l.nativeLabel}
@@ -889,7 +987,8 @@ export function App() {
         onRevokeAllSessions={handleRevokeAllSessions}
         onSignOut={handleLockDesk}
       />
-    </div>
+      </div>
+    </MapsRootProvider>
   );
 }
 

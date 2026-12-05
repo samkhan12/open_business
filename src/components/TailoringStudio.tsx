@@ -1,10 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Home, Mail, MapPin, Phone, Plus, Ruler, Scissors, Trash2, UserCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Home,
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Ruler,
+  Scissors,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import {
   CENTRE_BRANCHES,
   FABRIC_CATALOG,
   GARMENT_TEMPLATES,
+  LUCKNOW_SHOP_COORDS,
   MEASUREMENT_FIELDS,
+  STEP2_CLOTH_CATEGORIES,
   STORE_CONTACT,
   STYLE_VISUAL_GUIDES,
   TIME_SLOTS,
@@ -15,17 +32,21 @@ import type {
   CustomStyleDetail,
   FabricItem,
   LanguageCode,
+  LocationCoords,
   MeasurementProfile,
   OrderRecord,
   ServiceMode,
   TailoringCartItem,
 } from '../types/atelier';
 import { FabricImage, SwatchSquare } from './FabricArtwork';
+import { buildGoogleMapsPinUrl, LocationMapPicker } from './LocationMapPicker';
+import { SketchAndPhotoPicker } from './SketchAndPhotoPicker';
 
 export interface AssistantStudioPreset {
   gender: AudienceGender;
   garmentId: string;
   fabricId?: string;
+  clothCategoryId?: string;
   ownFabricNote?: string;
   styleSelections?: Record<string, string>;
   customStyleDetails?: CustomStyleDetail[];
@@ -50,6 +71,7 @@ interface TailoringStudioProps {
     phone: string;
     email: string;
     address: string;
+    locationCoords?: LocationCoords;
     centreBranch?: string;
     paymentMethod: 'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery';
     item: TailoringCartItem;
@@ -67,6 +89,20 @@ const CUSTOM_STYLE_CATEGORY_PRESETS = [
   'Blouse Back / Pads',
 ];
 
+function mapFabricToClothCategoryId(fabric: FabricItem): string {
+  const txt = `${fabric.name} ${fabric.composition} ${fabric.weave}`.toLowerCase();
+  if (txt.includes('linen')) return 'cat-linen';
+  if (txt.includes('cotton-silk') || txt.includes('chanderi')) return 'cat-khadi-cottonsilk';
+  if (txt.includes('velvet')) return 'cat-velvet-corduroy';
+  if (txt.includes('silk') || txt.includes('jamawar')) return 'cat-silk-brocade';
+  if (txt.includes('cashmere') || txt.includes('tweed')) return 'cat-tweed-cashmere';
+  if (txt.includes('chino')) return 'cat-chino-twill';
+  if (txt.includes('tr blend') || txt.includes('terry')) return 'cat-polyester-tr';
+  if (txt.includes('wool')) return 'cat-wool-suiting';
+  if (txt.includes('crepe') || txt.includes('georgette')) return 'cat-georgette-crepe';
+  return 'cat-cotton';
+}
+
 export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   lang,
   serviceMode,
@@ -81,6 +117,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   onSaveProfile,
 }) => {
   const t = getTranslations(lang);
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [gender, setGender] = useState<AudienceGender>('men');
   const genderGarments = useMemo(
     () => GARMENT_TEMPLATES.filter((g) => g.gender === gender),
@@ -93,25 +130,38 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
     [genderGarments, selectedGarmentId]
   );
 
+  const [showAllVisualGuides, setShowAllVisualGuides] = useState(false);
+
   const relevantVisualGuides = useMemo(() => {
+    if (showAllVisualGuides) return STYLE_VISUAL_GUIDES;
     const matched = STYLE_VISUAL_GUIDES.filter((g) =>
       g.relatedGarments.includes(selectedGarment.id)
     );
     return matched.length > 0 ? matched : [STYLE_VISUAL_GUIDES[0], STYLE_VISUAL_GUIDES[1]];
-  }, [selectedGarment.id]);
+  }, [selectedGarment.id, showAllVisualGuides]);
 
+  // Step 2: Cloth Category Only (no individual samples in Step 2)
   const [fabricSource, setFabricSource] = useState<'vault' | 'client-own'>('vault');
-  const [selectedFabricId, setSelectedFabricId] = useState<string>(FABRIC_CATALOG[0].id);
+  const [selectedClothCatId, setSelectedClothCatId] = useState<string>(STEP2_CLOTH_CATEGORIES[0].id);
   const [ownFabricNote, setOwnFabricNote] = useState<string>('My Own Cloth (Stitch Only)');
-  const [styleSelections, setStyleSelections] = useState<Record<string, string>>({});
 
-  // User-added extra style categories & details
+  const selectedClothCategory = useMemo(
+    () => STEP2_CLOTH_CATEGORIES.find((c) => c.id === selectedClothCatId) || STEP2_CLOTH_CATEGORIES[0],
+    [selectedClothCatId]
+  );
+
+  // Step 3: Styles + Drawing + Photo
+  const [styleSelections, setStyleSelections] = useState<Record<string, string>>({});
   const [customStyleDetails, setCustomStyleDetails] = useState<CustomStyleDetail[]>([]);
   const [newStyleCategory, setNewStyleCategory] = useState<string>('Button Style / Color');
   const [newStyleValue, setNewStyleValue] = useState<string>('');
   const [monogram, setMonogram] = useState<string>('');
   const [tailoringNotes, setTailoringNotes] = useState<string>('');
+  const [sketchDataUrl, setSketchDataUrl] = useState<string | undefined>(undefined);
+  const [referencePhotoDataUrl, setReferencePhotoDataUrl] = useState<string | undefined>(undefined);
+  const [referencePhotoName, setReferencePhotoName] = useState<string | undefined>(undefined);
 
+  // Step 4: Measurements & Map Location
   const [measurementMethod, setMeasurementMethod] = useState<
     'online-in-house' | 'offline-centre' | 'saved-profile' | 'custom-entered'
   >(serviceMode === 'online-home' ? 'online-in-house' : 'offline-centre');
@@ -122,16 +172,16 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   const [saveProfileName, setSaveProfileName] = useState('');
   const [saveProfilePhone, setSaveProfilePhone] = useState('');
 
-  // Visit scheduling fields
   const [visitDate, setVisitDate] = useState<string>('2026-12-01');
   const [visitSlot, setVisitSlot] = useState<string>(TIME_SLOTS[1]);
   const [visitAddress, setVisitAddress] = useState<string>('');
+  const [visitCoords, setVisitCoords] = useState<LocationCoords | undefined>(undefined);
   const [centreBranch, setCentreBranch] = useState<string>(CENTRE_BRANCHES[0]);
   const [tailorPreference, setTailorPreference] = useState<'master-cutter' | 'female-specialist' | 'any'>(
     'master-cutter'
   );
 
-  // Direct email/request submission fields inside Customize section
+  // Step 5: Final Review & Send
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [clientEmail, setClientEmail] = useState('');
@@ -168,7 +218,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   useEffect(() => {
     if (preselectedFabric) {
       setFabricSource('vault');
-      setSelectedFabricId(preselectedFabric.id);
+      setSelectedClothCatId(mapFabricToClothCategoryId(preselectedFabric));
       if (preselectedFabric.category === 'womenswear') {
         setGender('women');
       } else if (preselectedFabric.category === 'shirt') {
@@ -179,7 +229,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
         setSelectedGarmentId('men-pant');
       } else if (preselectedFabric.category === 'coat-blazer') {
         setGender('men');
-        setSelectedGarmentId('men-coat-blazer');
+        setSelectedGarmentId('men-blazer');
       } else if (preselectedFabric.category === 'suit-safari') {
         setGender('men');
         setSelectedGarmentId('men-2pc-suit');
@@ -187,13 +237,21 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
         setGender('men');
         setSelectedGarmentId('men-sherwani');
       }
+      setActiveStep(2);
     }
   }, [preselectedFabric]);
 
   useEffect(() => {
     if (preselectedCategory) {
       setGender(preselectedCategory.gender);
-      setSelectedGarmentId(preselectedCategory.garmentId);
+      const resolvedId =
+        preselectedCategory.garmentId === 'men-coat-blazer'
+          ? 'men-coat'
+          : preselectedCategory.garmentId === 'kids-shirt-pant'
+            ? 'kids-shirt'
+            : preselectedCategory.garmentId;
+      setSelectedGarmentId(resolvedId);
+      setActiveStep(1);
     }
   }, [preselectedCategory]);
 
@@ -202,6 +260,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       setGender(preselectedProfile.gender);
       setMeasurementMethod('saved-profile');
       setSelectedProfileId(preselectedProfile.id);
+      setActiveStep(4);
     }
   }, [preselectedProfile]);
 
@@ -212,9 +271,15 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
     if (assistantPreset.ownFabricNote) {
       setFabricSource('client-own');
       setOwnFabricNote(assistantPreset.ownFabricNote);
-    } else if (assistantPreset.fabricId) {
+    } else if (assistantPreset.clothCategoryId) {
       setFabricSource('vault');
-      setSelectedFabricId(assistantPreset.fabricId);
+      setSelectedClothCatId(assistantPreset.clothCategoryId);
+    } else if (assistantPreset.fabricId) {
+      const fab = FABRIC_CATALOG.find((f) => f.id === assistantPreset.fabricId);
+      if (fab) {
+        setFabricSource('vault');
+        setSelectedClothCatId(mapFabricToClothCategoryId(fab));
+      }
     }
     if (assistantPreset.styleSelections) {
       setStyleSelections((prev) => ({ ...prev, ...assistantPreset.styleSelections }));
@@ -247,11 +312,6 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       setSelectedProfileId(matchingProfiles[0].id);
     }
   }, [matchingProfiles, selectedProfileId]);
-
-  const selectedFabric = useMemo(
-    () => FABRIC_CATALOG.find((f) => f.id === selectedFabricId) || FABRIC_CATALOG[0],
-    [selectedFabricId]
-  );
 
   const handleAddCustomStyle = () => {
     const cat = newStyleCategory.trim();
@@ -296,14 +356,17 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       garmentName: selectedGarment.name,
       gender,
       fabricSource,
-      fabricId: fabricSource === 'vault' ? selectedFabric.id : undefined,
+      clothCategoryName: fabricSource === 'vault' ? selectedClothCategory.name : undefined,
       fabricName:
         fabricSource === 'vault'
-          ? `${selectedFabric.name} (${selectedFabric.sampleCode})`
-          : ownFabricNote || 'Own Cloth (Stitch Only)',
+          ? selectedClothCategory.name
+          : ownFabricNote || 'My Own Cloth (Stitch Only)',
       fabricMeters: selectedGarment.requiredMeters,
       styleSelections: { ...styleSelections },
       customStyleDetails: customStyleDetails.length > 0 ? [...customStyleDetails] : undefined,
+      sketchDataUrl,
+      referencePhotoDataUrl,
+      referencePhotoName,
       monogram: monogram.trim() || undefined,
       tailoringNotes: tailoringNotes.trim() || undefined,
       measurementMethod,
@@ -312,6 +375,12 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       customMeasurements: measurementMethod === 'custom-entered' ? { ...customMeasures } : undefined,
       measurementUnit: measurementMethod === 'custom-entered' ? unit : undefined,
       visitAddress: measurementMethod === 'online-in-house' ? visitAddress.trim() : undefined,
+      locationCoords:
+        measurementMethod === 'online-in-house'
+          ? visitCoords
+          : measurementMethod === 'offline-centre'
+            ? LUCKNOW_SHOP_COORDS
+            : undefined,
       visitDate:
         measurementMethod === 'online-in-house' || measurementMethod === 'offline-centre'
           ? visitDate
@@ -340,7 +409,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       return;
     }
     if (measurementMethod === 'online-in-house' && !visitAddress.trim()) {
-      setDirectError('Please enter your home or office address for the tailor visit.');
+      setDirectError('Please go to Step 4 to search or pin your home visit location on the map.');
       return;
     }
 
@@ -356,6 +425,8 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
           measurementMethod === 'online-in-house'
             ? visitAddress.trim()
             : `${centreBranch} (Shop Visit Measurement)`,
+        locationCoords:
+          measurementMethod === 'online-in-house' ? visitCoords : LUCKNOW_SHOP_COORDS,
         centreBranch: measurementMethod === 'offline-centre' ? centreBranch : undefined,
         paymentMethod:
           measurementMethod === 'offline-centre' ? 'Confirm at Centre' : 'Confirm on Call / Email',
@@ -368,6 +439,9 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       setSubmittingDirect(false);
     }
   };
+
+  const audienceDisplay =
+    gender === 'men' ? t.mensCustomTab : gender === 'women' ? t.womensCustomTab : t.kidsCustomTab;
 
   const buildCustomMailto = (order?: OrderRecord) => {
     const presetLines = Object.entries(styleSelections)
@@ -384,7 +458,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
         : measurementMethod === 'saved-profile'
           ? `Saved Size Card: ${matchingProfiles.find((p) => p.id === selectedProfileId)?.clientName || selectedProfileId}`
           : measurementMethod === 'online-in-house'
-            ? `Home Visit on ${visitDate} (${visitSlot}) at ${visitAddress || 'Address TBD'}`
+            ? `Home Visit on ${visitDate} (${visitSlot}) at ${visitAddress || 'Address TBD'}${visitCoords ? ` | Map Pin: ${buildGoogleMapsPinUrl(visitCoords)}` : ''}`
             : `Shop Visit on ${visitDate} (${visitSlot}) at ${centreBranch}`;
 
     const subject = order
@@ -397,15 +471,17 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
       `Client: ${order?.clientName || clientName || 'N/A'}`,
       `Phone: ${order?.phone || clientPhone || 'N/A'}`,
       `Client Email: ${order?.email || clientEmail || 'N/A'}`,
-      `For: ${gender === 'men' ? 'Men' : 'Women'}`,
+      `Category: ${gender === 'men' ? 'Men' : gender === 'women' ? 'Women' : 'Kids'}`,
       `Outfit: ${selectedGarment.name}`,
-      `Cloth Choice: ${fabricSource === 'vault' ? `${selectedFabric.name} (${selectedFabric.sampleCode})` : ownFabricNote}`,
-      `Cloth Needed: ${selectedGarment.requiredMeters}m`,
+      `Cloth Category: ${fabricSource === 'vault' ? selectedClothCategory.name : ownFabricNote}`,
+      `Cloth Needed: ~${selectedGarment.requiredMeters}m`,
       `\nPicked Styles:\n${presetLines}`,
       customLines ? `\nExtra Style Wishes:\n${customLines}` : '',
+      sketchDataUrl ? `\nCustomer Sketch Attached: YES (viewable in Owner Ledger / Email attachment)` : '',
+      referencePhotoDataUrl ? `\nUploaded Photo Attached: ${referencePhotoName || 'Yes'}` : '',
       monogram.trim() ? `\nName Initials (Monogram): ${monogram.trim()}` : '',
       tailoringNotes.trim() ? `\nExtra Notes: ${tailoringNotes.trim()}` : '',
-      `\nMeasurement Details:\n${measureLines}`,
+      `\nMeasurement & Location Details:\n${measureLines}`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -413,647 +489,1102 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
     return `mailto:${STORE_CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
+  const STEPS: { num: 1 | 2 | 3 | 4 | 5; shortLabel: string; hint: string }[] = [
+    { num: 1, shortLabel: '1. Outfit', hint: 'Men / Women / Kids' },
+    { num: 2, shortLabel: '2. Cloth Type', hint: 'Cotton, Linen, Wool...' },
+    { num: 3, shortLabel: '3. Style & Draw', hint: 'Cuffs, Sketch, Photo' },
+    { num: 4, shortLabel: '4. Size & Map', hint: 'Measure & Location' },
+    { num: 5, shortLabel: '5. Final Step', hint: 'Review & Send' },
+  ];
+
   return (
-    <section id="tailoring-studio" className="border-t border-[#E2E2DE] bg-white py-16 lg:py-20">
+    <section id="tailoring-studio" className="border-t border-[#DCD6CC] bg-white py-16 lg:py-20">
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
-        {/* Header & Gender Switch */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[#E2E2DE] pb-8 lg:flex-row lg:items-end">
+        {/* Header & Men / Women / Kids Switch */}
+        <div className="flex flex-col justify-between gap-6 border-b border-[#DCD6CC] pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#5C6066]">
+            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
               {t.studioEyebrow}
             </p>
-            <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141517] sm:text-4xl [text-wrap:balance]">
+            <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141916] sm:text-4xl [text-wrap:balance]">
               {t.studioTitle}
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#4F5359]">
+            <p className="mt-2.5 text-sm leading-relaxed text-[#474D48]">
               {t.studioDesc}
             </p>
           </div>
 
           <div
-            className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-1 self-start"
+            className="inline-flex flex-wrap rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-1 self-start"
             role="tablist"
-            aria-label="Men or Women Tailoring"
+            aria-label="Men, Women or Kids Tailoring"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={gender === 'men'}
-              onClick={() => setGender('men')}
-              className={`whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
-                gender === 'men' ? 'bg-[#162C25] text-white' : 'text-[#4F5359] hover:text-[#141517]'
-              }`}
-            >
-              {t.mensCustomTab}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={gender === 'women'}
-              onClick={() => setGender('women')}
-              className={`whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
-                gender === 'women' ? 'bg-[#162C25] text-white' : 'text-[#4F5359] hover:text-[#141517]'
-              }`}
-            >
-              {t.womensCustomTab}
-            </button>
+            {(['men', 'women', 'kids'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                role="tab"
+                aria-selected={gender === g}
+                onClick={() => setGender(g)}
+                className={`whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
+                  gender === g ? 'bg-[#1B271F] text-white' : 'text-[#474D48] hover:text-[#141916]'
+                }`}
+              >
+                {g === 'men' ? t.mensCustomTab : g === 'women' ? t.womensCustomTab : t.kidsCustomTab}
+              </button>
+            ))}
           </div>
+        </div>
+
+        {/* Guided Stepper Bar (Step 1 -> Step 5 Final) */}
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {STEPS.map((st) => {
+            const isActive = activeStep === st.num;
+            const isCompleted = activeStep > st.num;
+            return (
+              <button
+                key={st.num}
+                type="button"
+                onClick={() => setActiveStep(st.num)}
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                  isActive
+                    ? 'border-[#1B271F] bg-[#1B271F] text-white shadow-xs'
+                    : isCompleted
+                      ? 'border-[#1B271F]/40 bg-[#F5F3F0] text-[#141916]'
+                      : 'border-[#DCD6CC] bg-white text-[#59605A] hover:bg-[#F5F3F0]'
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono-tabular text-[11px] font-bold ${
+                    isActive
+                      ? 'bg-white text-[#1B271F]'
+                      : isCompleted
+                        ? 'bg-[#1B271F] text-white'
+                        : 'bg-[#ECE8E2] text-[#474D48]'
+                  }`}
+                >
+                  {isCompleted ? '✓' : st.num}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold">{st.shortLabel}</p>
+                  <p className={`truncate text-[10px] ${isActive ? 'text-white/80' : 'text-[#6B7075]'}`}>
+                    {st.hint}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         {/* Main 2-Column Studio Grid */}
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left Configuration Column */}
-          <div className="space-y-8 lg:col-span-8">
-            {/* Step 1: Garment Type */}
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C6066]">
-                {t.step1Title} ({gender === 'men' ? t.mensCustomTab : t.womensCustomTab})
-              </h3>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {genderGarments.map((garment) => {
-                  const active = garment.id === selectedGarment.id;
-                  return (
-                    <button
-                      key={garment.id}
-                      type="button"
-                      onClick={() => setSelectedGarmentId(garment.id)}
-                      className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
-                        active
-                          ? 'border-[#162C25] bg-[#162C25]/[0.04]'
-                          : 'border-[#E2E2DE] bg-[#F7F7F5] hover:border-[#BDBDB5]'
-                      }`}
-                    >
-                      <div>
-                        <p className="text-[11px] text-[#5C6066]">{garment.categoryLabel}</p>
-                        <p className="mt-1 text-sm font-semibold text-[#141517]">{garment.name}</p>
-                        <p className="mt-1.5 text-xs leading-relaxed text-[#5C6066]">
-                          {garment.description}
-                        </p>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between border-t border-[#E2E2DE] pt-2.5 text-xs">
-                        <span className="font-mono-tabular text-[#162C25]">
-                          ~{garment.requiredMeters}m cloth needed
-                        </span>
-                        <span className="font-mono-tabular text-[#5C6066]">
-                          Ready in ~{garment.estimatedDays} days
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Step 2: Cloth Sample Selection */}
-            <div className="border-t border-[#EFEFED] pt-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C6066]">
-                  {t.step2Title} (~{selectedGarment.requiredMeters}m needed)
-                </h3>
-                <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setFabricSource('vault')}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                      fabricSource === 'vault' ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
-                    }`}
-                  >
-                    Choose From Our Cloths
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFabricSource('client-own')}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                      fabricSource === 'client-own' ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
-                    }`}
-                  >
-                    Use My Own Cloth
-                  </button>
+          {/* Left Interactive Guided Step Panel */}
+          <div className="space-y-6 lg:col-span-8">
+            {/* STEP 1: Pick Outfit */}
+            {activeStep === 1 && (
+              <div className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0]/60 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#141916]">
+                      {t.step1Title} ({audienceDisplay})
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#59605A]">
+                      Tap the outfit you want stitched, or switch between For Men, For Women, and For Kids above.
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              {fabricSource === 'vault' ? (
-                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {FABRIC_CATALOG.map((fab) => {
-                    const active = fab.id === selectedFabric.id;
+                <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {genderGarments.map((garment) => {
+                    const active = garment.id === selectedGarment.id;
                     return (
                       <button
-                        key={fab.id}
+                        key={garment.id}
                         type="button"
-                        onClick={() => setSelectedFabricId(fab.id)}
-                        className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors ${
+                        onClick={() => setSelectedGarmentId(garment.id)}
+                        className={`group flex flex-col justify-between overflow-hidden rounded-xl border text-left transition-colors ${
                           active
-                            ? 'border-[#162C25] bg-[#162C25]/[0.04]'
-                            : 'border-[#E2E2DE] bg-white hover:bg-[#F7F7F5]'
+                            ? 'border-[#1B271F] bg-white ring-1 ring-[#1B271F]'
+                            : 'border-[#DCD6CC] bg-white hover:border-[#BDBDB5]'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <SwatchSquare
-                            swatchHex={fab.swatchHex}
-                            secondaryHex={fab.secondaryHex}
-                            pattern={fab.pattern}
-                            size="md"
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#ECE8E2]">
+                          <FabricImage
+                            src={garment.imageUrl}
+                            alt={garment.name}
+                            swatchHex={garment.swatchHex || '#2D3035'}
+                            secondaryHex={garment.secondaryHex || '#182235'}
+                            pattern={garment.pattern || 'twill'}
+                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
                           />
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-[#141517]">{fab.name}</p>
-                            <p className="truncate text-[11px] text-[#5C6066]">
-                              {fab.sampleCode} · {fab.mill} · {fab.weave}
+                        </div>
+                        <div className="flex w-full flex-1 flex-col justify-between p-4">
+                          <div className="w-full">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[11px] font-medium text-[#59605A]">{garment.categoryLabel}</p>
+                              {active && (
+                                <span className="h-2 w-2 rounded-full bg-[#1B271F]" aria-hidden="true" />
+                              )}
+                            </div>
+                            <p className="mt-1 text-sm font-semibold text-[#141916]">{garment.name}</p>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#59605A]">
+                              {garment.description}
                             </p>
+                          </div>
+                          <div className="mt-3 flex items-center justify-between border-t border-[#ECE8E2] pt-2.5 text-xs">
+                            <span className="font-mono-tabular text-[#1B271F]">
+                              ~{garment.requiredMeters}m cloth
+                            </span>
+                            <span className="font-mono-tabular text-[#59605A]">
+                              ~{garment.estimatedDays} days
+                            </span>
                           </div>
                         </div>
                       </button>
                     );
                   })}
                 </div>
-              ) : (
-                <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4">
-                  <label className="block text-xs font-medium text-[#4F5359]">
-                    Tell us about your cloth (We collect it at home or you drop it at our Lucknow shop)
-                  </label>
-                  <input
-                    type="text"
-                    value={ownFabricNote}
-                    onChange={(e) => setOwnFabricNote(e.target.value)}
-                    placeholder="e.g. My own suit cloth / cotton shirt cloth / bridal silk"
-                    className="mt-2 h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-sm text-[#141517] focus:border-[#162C25] focus:outline-none"
-                  />
-                </div>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* Step 3: Cut, Visual Reference Pictures & Style Details */}
-            <div className="border-t border-[#EFEFED] pt-7">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C6066]">
-                {t.step3Title}
-              </h3>
-
-              {/* Picture Guide Right Inside Customizer */}
-              <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4">
-                <p className="text-xs font-semibold text-[#141517]">{t.visualRefTitle}</p>
-                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {relevantVisualGuides.slice(0, 2).map((guide) => (
-                    <div
-                      key={guide.id}
-                      className="flex flex-col overflow-hidden rounded-lg border border-[#E2E2DE] bg-white"
+            {/* STEP 2: Cloth Categories ONLY (Cotton, Polyester, Linen, Wool, etc. — No Individual Samples) */}
+            {activeStep === 2 && (
+              <div className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0]/60 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#141916]">
+                      {t.step2Title}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#59605A]">
+                      Just pick your cloth type (Cotton, Linen, Polyester, Wool, Silk, etc.) — we bring exact color books &amp; swatches when we meet (~{selectedGarment.requiredMeters}m needed).
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setFabricSource('vault')}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                        fabricSource === 'vault' ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
+                      }`}
                     >
-                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#EFEFED]">
-                        <FabricImage
-                          src={guide.imageUrl}
-                          alt={guide.title}
-                          swatchHex="#EAE3D2"
-                          secondaryHex="#2D3035"
-                          pattern="solid"
-                          className="h-full w-full object-cover"
-                        />
+                      Pick Cloth Category
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFabricSource('client-own')}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                        fabricSource === 'client-own' ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
+                      }`}
+                    >
+                      Use My Own Cloth
+                    </button>
+                  </div>
+                </div>
+
+                {fabricSource === 'vault' ? (
+                  <>
+                    <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div className="overflow-hidden rounded-xl border border-[#DCD6CC] bg-white">
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-[#ECE8E2]">
+                          <img
+                            src="/assets/aistudio/Gemini_Generated_Image_foad5dfoad5dfoad__2__3430ad73.png"
+                            alt="Pure Cotton, Polyester, TR Blend and Linen cloth swatch samples"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <p className="px-3.5 py-2 text-[11px] font-medium text-[#474D48]">
+                          Everyday Cloths: Pure Cotton · Polyester · TR Blend · Linen
+                        </p>
                       </div>
-                      <div className="p-3 text-xs">
-                        <p className="font-semibold text-[#141517]">{guide.title}</p>
-                        <p className="mt-0.5 text-[11px] text-[#5C6066]">{guide.simpleSummary}</p>
+                      <div className="overflow-hidden rounded-xl border border-[#DCD6CC] bg-white">
+                        <div className="aspect-[16/9] w-full overflow-hidden bg-[#ECE8E2]">
+                          <img
+                            src="/assets/aistudio/Gemini_Generated_Image_foad5dfoad5dfoad__3__6370e48e.png"
+                            alt="Wool, Worsted Suiting, Silk, Brocade, Tweed and Cashmere cloth swatches"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <p className="px-3.5 py-2 text-[11px] font-medium text-[#474D48]">
+                          Suiting &amp; Festive: Wool · Worsted Suiting · Silk · Brocade · Tweed · Cashmere
+                        </p>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {selectedGarment.styleGroups.map((group) => (
-                  <div key={group.id}>
-                    <label className="mb-1.5 block text-xs font-medium text-[#4F5359]">{group.label}</label>
-                    <select
-                      value={styleSelections[group.id] || group.choices[0]}
-                      onChange={(e) =>
-                        setStyleSelections((prev) => ({ ...prev, [group.id]: e.target.value }))
-                      }
-                      className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs font-medium text-[#141517] focus:border-[#162C25] focus:outline-none"
-                    >
-                      {group.choices.map((choice) => (
-                        <option key={choice} value={choice}>
-                          {choice}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-
-              {/* Add Additional Custom Style Category */}
-              <div className="mt-5 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4 space-y-3">
-                <p className="text-xs font-semibold text-[#141517]">
-                  {t.addCustomStyleTitle}
-                </p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                  <select
-                    value={newStyleCategory}
-                    onChange={(e) => setNewStyleCategory(e.target.value)}
-                    aria-label="Extra style type"
-                    className="h-9 rounded-lg border border-[#D4D4CE] bg-white px-2.5 text-xs text-[#141517] sm:col-span-4 focus:border-[#162C25] focus:outline-none"
-                  >
-                    {CUSTOM_STYLE_CATEGORY_PRESETS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={newStyleValue}
-                    onChange={(e) => setNewStyleValue(e.target.value)}
-                    placeholder="e.g. Brass buttons, green silk lining, light shoulder pad..."
-                    className="h-9 rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs text-[#141517] sm:col-span-6 focus:border-[#162C25] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomStyle}
-                    className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#162C25] px-3 text-xs font-semibold text-white hover:bg-[#1E3B32] sm:col-span-2"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>{t.addStyleBtn}</span>
-                  </button>
-                </div>
-
-                {customStyleDetails.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    {customStyleDetails.map((item, idx) => (
-                      <div
-                        key={`${item.category}-${idx}`}
-                        className="flex items-center justify-between rounded-lg border border-[#E2E2DE] bg-white px-3 py-2 text-xs"
-                      >
-                        <span>
-                          <strong className="text-[#141517]">{item.category}:</strong>{' '}
-                          <span className="text-[#4F5359]">{item.value}</span>
-                        </span>
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {STEP2_CLOTH_CATEGORIES.map((cat) => {
+                      const active = cat.id === selectedClothCategory.id;
+                      return (
                         <button
+                          key={cat.id}
                           type="button"
-                          onClick={() => handleRemoveCustomStyle(idx)}
-                          aria-label={`Remove ${item.category}`}
-                          className="text-[#6B7075] hover:text-red-700"
+                          onClick={() => setSelectedClothCatId(cat.id)}
+                          className={`flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                            active
+                              ? 'border-[#1B271F] bg-white ring-1 ring-[#1B271F]'
+                              : 'border-[#DCD6CC] bg-white hover:border-[#BDBDB5]'
+                          }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <SwatchSquare
+                            swatchHex={cat.swatchHex}
+                            secondaryHex={cat.secondaryHex}
+                            pattern={cat.pattern}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-[#141916]">{cat.name}</p>
+                              {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#1B271F]" />}
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-[#59605A]">
+                              {cat.simpleTagline}
+                            </p>
+                            <p className="mt-1.5 text-[11px] font-medium text-[#1B271F]">
+                              Feels: {cat.feelsLike} · Best for: {cat.suitableFor.join(', ')}
+                            </p>
+                          </div>
                         </button>
-                      </div>
-                    ))}
+                      );
+                    })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-[#DCD6CC] bg-white p-4">
+                    <label className="block text-xs font-semibold text-[#141916]">
+                      Describe Your Own Cloth (We collect it at your home or you drop it at our Lucknow shop)
+                    </label>
+                    <input
+                      type="text"
+                      value={ownFabricNote}
+                      onChange={(e) => setOwnFabricNote(e.target.value)}
+                      placeholder="e.g. My own cotton shirt piece / family suit cloth / bridal silk"
+                      className="mt-2 h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-sm text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                    />
                   </div>
                 )}
               </div>
+            )}
 
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[#4F5359]">
-                    Name Initials / Label Inside (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={16}
-                    value={monogram}
-                    onChange={(e) => setMonogram(e.target.value)}
-                    placeholder="e.g. A.K. on cuff or inside pocket"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs text-[#141517] focus:border-[#162C25] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[#4F5359]">
-                    Any Special Stitch Request (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={tailoringNotes}
-                    onChange={(e) => setTailoringNotes(e.target.value)}
-                    placeholder="e.g. Leave extra cloth inside seam for future loosening"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs text-[#141517] focus:border-[#162C25] focus:outline-none"
-                  />
-                </div>
-              </div>
-            </div>
+            {/* STEP 3: Style Selections + Draw Sample & Photo Upload per category */}
+            {activeStep === 3 && (
+              <div className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0]/60 p-5 sm:p-6">
+                <h3 className="text-sm font-semibold text-[#141916]">
+                  {t.step3Title} ({audienceDisplay})
+                </h3>
+                <p className="mt-0.5 text-xs text-[#59605A]">
+                  Choose collars, cuffs, pockets, or cuts below — and optionally draw your own sketch or upload a sample photo.
+                </p>
 
-            {/* Step 4: Dual-Mode Measurement Capture */}
-            <div className="border-t border-[#EFEFED] pt-7">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C6066]">
-                {t.step4Title}
-              </h3>
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  {
-                    id: 'online-in-house' as const,
-                    label: 'Home Visit',
-                    sub: 'Tailor measures at home',
-                    icon: Home,
-                  },
-                  {
-                    id: 'offline-centre' as const,
-                    label: 'Shop Visit',
-                    sub: 'Measured at Lucknow shop',
-                    icon: MapPin,
-                  },
-                  {
-                    id: 'saved-profile' as const,
-                    label: 'Saved Size',
-                    sub: 'Use your stored size card',
-                    icon: UserCheck,
-                  },
-                  {
-                    id: 'custom-entered' as const,
-                    label: 'Type My Sizes',
-                    sub: 'Enter inches or cm now',
-                    icon: Ruler,
-                  },
-                ].map((opt) => {
-                  const Icon = opt.icon;
-                  const active = measurementMethod === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setMeasurementMethod(opt.id)}
-                      className={`flex flex-col rounded-xl border p-3.5 text-left transition-colors ${
-                        active
-                          ? 'border-[#162C25] bg-[#162C25] text-white'
-                          : 'border-[#E2E2DE] bg-[#F7F7F5] text-[#141517] hover:border-[#BDBDB5]'
-                      }`}
-                    >
-                      <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#162C25]'}`} />
-                      <span className="mt-2 text-xs font-semibold">{opt.label}</span>
-                      <span className={`mt-0.5 text-[11px] ${active ? 'text-white/80' : 'text-[#5C6066]'}`}>
-                        {opt.sub}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {measurementMethod === 'online-in-house' && (
-                <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-5 space-y-4">
+                {/* Visual Style Guide Inside Customizer (Collars, Cuffs, Coat Lapels, Pant Cuts & Ethnic Necks) */}
+                <div className="mt-4 rounded-xl border border-[#DCD6CC] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#141517]">
-                      Home Measurement Service ({gender === 'women' ? 'Women’s Wear' : 'Men’s Wear'})
-                    </p>
-                    <span className="text-xs text-[#162C25]">
-                      Tailor brings measuring tape &amp; cloth samples to your door
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Preferred Date</label>
-                      <input
-                        type="date"
-                        value={visitDate}
-                        onChange={(e) => setVisitDate(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      />
+                      <p className="text-xs font-semibold text-[#141916]">
+                        {t.styleGuideTitle} ({t.visualRefTitle})
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#59605A]">{t.styleGuideDesc}</p>
                     </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Best Time</label>
-                      <select
-                        value={visitSlot}
-                        onChange={(e) => setVisitSlot(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                    <button
+                      type="button"
+                      onClick={() => setShowAllVisualGuides((v) => !v)}
+                      className="rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-2.5 py-1 text-[11px] font-semibold text-[#1B271F] hover:bg-[#ECE8E2]"
+                    >
+                      {showAllVisualGuides
+                        ? 'Show Only This Outfit Guide'
+                        : 'See All Collars, Cuffs, Lapels & Pant Cuts'}
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {relevantVisualGuides.map((guide) => (
+                      <div
+                        key={guide.id}
+                        className="flex flex-col overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0]"
                       >
-                        {TIME_SLOTS.map((slot) => (
-                          <option key={slot} value={slot}>
-                            {slot}
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#ECE8E2]">
+                          <FabricImage
+                            src={guide.imageUrl}
+                            alt={guide.title}
+                            swatchHex="#EAE3D2"
+                            secondaryHex="#2D3035"
+                            pattern="solid"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="p-3.5 text-xs">
+                          <p className="font-semibold text-[#141916]">{guide.title}</p>
+                          <p className="mt-0.5 text-[11px] text-[#59605A]">{guide.simpleSummary}</p>
+                          <ul className="mt-2.5 space-y-1 border-t border-[#DCD6CC] pt-2 text-[11px]">
+                            {guide.items.map((opt) => (
+                              <li key={opt.name} className="leading-relaxed">
+                                <span className="font-semibold text-[#141916]">{opt.name}: </span>
+                                <span className="text-[#474D48]">{opt.plainMeaning}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {selectedGarment.styleGroups.map((group) => (
+                    <div key={group.id}>
+                      <label className="mb-1.5 block text-xs font-medium text-[#474D48]">
+                        {group.label}
+                      </label>
+                      <select
+                        value={styleSelections[group.id] || group.choices[0]}
+                        onChange={(e) =>
+                          setStyleSelections((prev) => ({ ...prev, [group.id]: e.target.value }))
+                        }
+                        className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs font-medium text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                      >
+                        {group.choices.map((choice) => (
+                          <option key={choice} value={choice}>
+                            {choice}
                           </option>
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Who Should Visit?</label>
-                      <select
-                        value={tailorPreference}
-                        onChange={(e) =>
-                          setTailorPreference(e.target.value as 'master-cutter' | 'female-specialist' | 'any')
-                        }
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      >
-                        <option value="female-specialist">Female Tailor Specialist (At Home)</option>
-                        <option value="master-cutter">Senior Master Tailor</option>
-                        <option value="any">Any Available Tailor</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs text-[#4F5359]">Your Full Street Address</label>
+                  ))}
+                </div>
+
+                {/* Add Additional Custom Style Category */}
+                <div className="mt-5 rounded-xl border border-[#DCD6CC] bg-white p-4 space-y-3">
+                  <p className="text-xs font-semibold text-[#141916]">
+                    {t.addCustomStyleTitle}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                    <select
+                      value={newStyleCategory}
+                      onChange={(e) => setNewStyleCategory(e.target.value)}
+                      aria-label="Extra style type"
+                      className="h-9 rounded-lg border border-[#CEC7BA] bg-[#F5F3F0] px-2.5 text-xs text-[#141916] sm:col-span-4 focus:border-[#1B271F] focus:outline-none"
+                    >
+                      {CUSTOM_STYLE_CATEGORY_PRESETS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="text"
-                      value={visitAddress}
-                      onChange={(e) => setVisitAddress(e.target.value)}
-                      placeholder="House/Flat No, street, area in Lucknow"
-                      className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+                      value={newStyleValue}
+                      onChange={(e) => setNewStyleValue(e.target.value)}
+                      placeholder="e.g. Brass buttons, green silk lining, light shoulder pad..."
+                      className="h-9 rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs text-[#141916] sm:col-span-6 focus:border-[#1B271F] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomStyle}
+                      className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#1B271F] px-3 text-xs font-semibold text-white hover:bg-[#27392D] sm:col-span-2"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{t.addStyleBtn}</span>
+                    </button>
+                  </div>
+
+                  {customStyleDetails.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {customStyleDetails.map((item, idx) => (
+                        <div
+                          key={`${item.category}-${idx}`}
+                          className="flex items-center justify-between rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] px-3 py-2 text-xs"
+                        >
+                          <span>
+                            <strong className="text-[#141916]">{item.category}:</strong>{' '}
+                            <span className="text-[#474D48]">{item.value}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomStyle(idx)}
+                            aria-label={`Remove ${item.category}`}
+                            className="text-[#6B7075] hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Draw Sample & Upload Photo per category */}
+                <SketchAndPhotoPicker
+                  gender={gender}
+                  garmentName={selectedGarment.name}
+                  sketchDataUrl={sketchDataUrl}
+                  referencePhotoDataUrl={referencePhotoDataUrl}
+                  referencePhotoName={referencePhotoName}
+                  onSketchChange={setSketchDataUrl}
+                  onPhotoChange={(dataUrl, name) => {
+                    setReferencePhotoDataUrl(dataUrl);
+                    setReferencePhotoName(name);
+                  }}
+                />
+
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[#474D48]">
+                      Name Initials / Label Inside (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={16}
+                      value={monogram}
+                      onChange={(e) => setMonogram(e.target.value)}
+                      placeholder="e.g. A.K. on cuff or inside pocket"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-[#474D48]">
+                      Any Special Stitch Request (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={tailoringNotes}
+                      onChange={(e) => setTailoringNotes(e.target.value)}
+                      placeholder="e.g. Leave extra cloth inside seam for future loosening"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs text-[#141916] focus:border-[#1B271F] focus:outline-none"
                     />
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {measurementMethod === 'offline-centre' && (
-                <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-5 space-y-4">
-                  <p className="text-xs font-semibold text-[#141517]">
-                    Visit Our Shop for Measurement &amp; Cloth Touch
-                  </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Shop Address</label>
-                      <select
-                        value={centreBranch}
-                        onChange={(e) => setCentreBranch(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
+            {/* STEP 4: Measurements & Google Map Location */}
+            {activeStep === 4 && (
+              <div className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0]/60 p-5 sm:p-6">
+                <h3 className="text-sm font-semibold text-[#141916]">
+                  {t.step4Title}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#59605A]">
+                  Choose how we should take your size, and pick your home or shop location on the map.
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    {
+                      id: 'online-in-house' as const,
+                      label: 'Home Visit',
+                      sub: 'Tailor visits & measures at home',
+                      icon: Home,
+                    },
+                    {
+                      id: 'offline-centre' as const,
+                      label: 'Shop Visit',
+                      sub: 'Get measured at Lucknow shop',
+                      icon: MapPin,
+                    },
+                    {
+                      id: 'saved-profile' as const,
+                      label: 'Saved Size',
+                      sub: 'Use stored size card (Owner)',
+                      icon: UserCheck,
+                    },
+                    {
+                      id: 'custom-entered' as const,
+                      label: 'Type My Sizes',
+                      sub: 'Enter inches or cm directly',
+                      icon: Ruler,
+                    },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const active = measurementMethod === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMeasurementMethod(opt.id)}
+                        className={`flex flex-col rounded-xl border p-3.5 text-left transition-colors ${
+                          active
+                            ? 'border-[#1B271F] bg-[#1B271F] text-white'
+                            : 'border-[#DCD6CC] bg-white text-[#141916] hover:border-[#BDBDB5]'
+                        }`}
                       >
-                        {CENTRE_BRANCHES.map((b) => (
-                          <option key={b} value={b}>
-                            {b}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Visit Date</label>
-                      <input
-                        type="date"
-                        value={visitDate}
-                        onChange={(e) => setVisitDate(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs text-[#4F5359]">Time</label>
-                      <select
-                        value={visitSlot}
-                        onChange={(e) => setVisitSlot(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      >
-                        {TIME_SLOTS.map((slot) => (
-                          <option key={slot} value={slot}>
-                            {slot}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#1B271F]'}`} />
+                        <span className="mt-2 text-xs font-semibold">{opt.label}</span>
+                        <span className={`mt-0.5 text-[11px] ${active ? 'text-white/80' : 'text-[#59605A]'}`}>
+                          {opt.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
 
-              {measurementMethod === 'saved-profile' && (
-                <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-5">
-                  {!isOwner ? (
-                    <p className="text-xs text-[#5C6066]">
-                      Saved Fit Blocks for Men &amp; Women are private to the shop owner (<span className="font-mono-tabular font-semibold text-[#162C25]">khansamuel678@gmail.com</span>). Unlock Saved Fit Blocks below if you are the tailor/owner taking measurements, or choose Home Visit, Shop Visit, or Type My Sizes above.
-                    </p>
-                  ) : matchingProfiles.length === 0 ? (
-                    <p className="text-xs text-[#5C6066]">
-                      No saved sizes yet for {gender === 'men' ? 'men' : 'women'}. Pick "Type My Sizes" or book a Home Visit.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      <label className="block text-xs font-semibold text-[#141517]">
-                        Pick Saved Size Card
-                      </label>
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        {matchingProfiles.map((prof) => {
-                          const active = prof.id === selectedProfileId;
-                          return (
-                            <button
-                              key={prof.id}
-                              type="button"
-                              onClick={() => setSelectedProfileId(prof.id)}
-                              className={`rounded-lg border p-3 text-left ${
-                                active
-                                  ? 'border-[#162C25] bg-white'
-                                  : 'border-[#E2E2DE] bg-white/70 hover:bg-white'
-                              }`}
-                            >
-                              <p className="text-xs font-semibold text-[#141517]">{prof.clientName}</p>
-                              <p className="mt-0.5 text-[11px] text-[#5C6066]">
-                                {prof.fitPreference} · {prof.source === 'in-house' ? 'Home Visit' : 'Shop'}
-                              </p>
-                              <p className="font-mono-tabular mt-1.5 text-[11px] text-[#162C25]">
-                                Chest {prof.measurements.chest}
-                                {prof.unit} · Waist {prof.measurements.waist}
-                                {prof.unit} · Shoulder {prof.measurements.shoulder}
-                                {prof.unit}
-                              </p>
-                            </button>
-                          );
-                        })}
+                {measurementMethod === 'online-in-house' && (
+                  <div className="mt-4 space-y-4 rounded-xl border border-[#DCD6CC] bg-white p-4">
+                    <div className="grid grid-cols-1 items-center gap-3 overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] sm:grid-cols-12">
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#1A1815] sm:col-span-4 sm:aspect-auto sm:h-28">
+                        <img
+                          src="/assets/aistudio/pexels-shkrabaanthony-5264922_4c1c67b3.jpg"
+                          alt="Master tailor taking sleeve and suit measurements in person"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="p-3 sm:col-span-8">
+                        <p className="text-xs font-semibold text-[#141916]">
+                          Home Measurement Service ({audienceDisplay})
+                        </p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[#474D48]">
+                          Our tailor (or female specialist) comes to your doorstep with measuring tape and cloth swatch books.
+                        </p>
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
-
-              {measurementMethod === 'custom-entered' && (
-                <div className="mt-4 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#141517]">
-                      Your Sizes for {selectedGarment.name}
-                    </span>
-                    <div className="inline-flex rounded-md border border-[#D4D4CE] bg-white p-0.5">
-                      {(['in', 'cm'] as const).map((u) => (
-                        <button
-                          key={u}
-                          type="button"
-                          onClick={() => setUnit(u)}
-                          className={`rounded-xs px-2.5 py-1 text-xs font-medium ${
-                            unit === u ? 'bg-[#162C25] text-white' : 'text-[#5C6066]'
-                          }`}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Preferred Date</label>
+                        <input
+                          type="date"
+                          value={visitDate}
+                          onChange={(e) => setVisitDate(e.target.value)}
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Best Time</label>
+                        <select
+                          value={visitSlot}
+                          onChange={(e) => setVisitSlot(e.target.value)}
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
                         >
-                          {u === 'in' ? 'Inches' : 'cm'}
-                        </button>
-                      ))}
+                          {TIME_SLOTS.map((slot) => (
+                            <option key={slot} value={slot}>
+                              {slot}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Who Should Visit?</label>
+                        <select
+                          value={tailorPreference}
+                          onChange={(e) =>
+                            setTailorPreference(e.target.value as 'master-cutter' | 'female-specialist' | 'any')
+                          }
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        >
+                          <option value="master-cutter">Senior Master Tailor</option>
+                          <option value="female-specialist">Female Tailor Specialist (Women &amp; Kids)</option>
+                          <option value="any">Any Available Tailor</option>
+                        </select>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {selectedGarment.measurementKeys.map((key) => {
-                      const def = MEASUREMENT_FIELDS[key];
-                      if (!def) return null;
-                      return (
-                        <div key={key}>
-                          <label className="mb-1 block text-xs font-medium text-[#141517]">
-                            {def.label} ({unit})
-                          </label>
-                          <input
-                            type="number"
-                            step="0.25"
-                            min="5"
-                            max="220"
-                            value={customMeasures[key] ?? ''}
-                            onChange={(e) =>
-                              setCustomMeasures((prev) => ({
-                                ...prev,
-                                [key]: parseFloat(e.target.value) || 0,
-                              }))
-                            }
-                            className="font-mono-tabular h-9 w-full rounded-lg border border-[#D4D4CE] bg-white px-2.5 text-xs text-[#141517] focus:border-[#162C25] focus:outline-none"
-                          />
-                          <p className="mt-0.5 text-[10px] text-[#6B7075]">{def.hint}</p>
+                    <LocationMapPicker
+                      mode="home-picker"
+                      addressValue={visitAddress}
+                      coordsValue={visitCoords}
+                      onLocationChange={(addr, coords) => {
+                        setVisitAddress(addr);
+                        if (coords) setVisitCoords(coords);
+                      }}
+                      label="Search Your Address or Tap Map Pin for Home Visit"
+                    />
+                  </div>
+                )}
+
+                {measurementMethod === 'offline-centre' && (
+                  <div className="mt-4 space-y-4 rounded-xl border border-[#DCD6CC] bg-white p-4">
+                    <div className="grid grid-cols-1 items-center gap-3 overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] sm:grid-cols-12">
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#1A1815] sm:col-span-4 sm:aspect-auto sm:h-28">
+                        <img
+                          src="/assets/aistudio/pexels-efilen-527573725-18311248_41347837.jpg"
+                          alt="Idrisian Bros bespoke tailoring storefront in Lucknow"
+                          className="h-full w-full object-cover object-center"
+                        />
+                      </div>
+                      <div className="flex flex-col justify-between gap-2 p-3 sm:col-span-8">
+                        <p className="text-xs font-semibold text-[#141916]">
+                          Visit our shop Lucknow for Measurement &amp; Cloth Touch
+                        </p>
+                        <a
+                          href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex w-fit items-center gap-1 rounded-md border border-[#1B271F]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B271F] hover:bg-[#ECE8E2]"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          <span>Visit our shop Lucknow</span>
+                        </a>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Shop Address</label>
+                        <select
+                          value={centreBranch}
+                          onChange={(e) => setCentreBranch(e.target.value)}
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        >
+                          {CENTRE_BRANCHES.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Visit Date</label>
+                        <input
+                          type="date"
+                          value={visitDate}
+                          onChange={(e) => setVisitDate(e.target.value)}
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-[#474D48]">Time</label>
+                        <select
+                          value={visitSlot}
+                          onChange={(e) => setVisitSlot(e.target.value)}
+                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        >
+                          {TIME_SLOTS.map((slot) => (
+                            <option key={slot} value={slot}>
+                              {slot}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <LocationMapPicker mode="shop-view" />
+                  </div>
+                )}
+
+                {measurementMethod === 'saved-profile' && (
+                  <div className="mt-4 rounded-xl border border-[#DCD6CC] bg-white p-5">
+                    {!isOwner ? (
+                      <p className="text-xs text-[#59605A]">
+                        Saved Fit Blocks are private to the shop owner (<span className="font-mono-tabular font-semibold text-[#1B271F]">khansamuel678@gmail.com</span>). Unlock Saved Fit Blocks below if you are the tailor/owner taking measurements, or pick Home Visit, Shop Visit, or Type My Sizes above.
+                      </p>
+                    ) : matchingProfiles.length === 0 ? (
+                      <p className="text-xs text-[#59605A]">
+                        No saved sizes yet for {gender}. Pick &ldquo;Type My Sizes&rdquo; or book a Home Visit.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        <label className="block text-xs font-semibold text-[#141916]">
+                          Pick Saved Size Card
+                        </label>
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          {matchingProfiles.map((prof) => {
+                            const active = prof.id === selectedProfileId;
+                            return (
+                              <button
+                                key={prof.id}
+                                type="button"
+                                onClick={() => setSelectedProfileId(prof.id)}
+                                className={`rounded-lg border p-3 text-left ${
+                                  active
+                                    ? 'border-[#1B271F] bg-[#F5F3F0]'
+                                    : 'border-[#DCD6CC] bg-white hover:bg-[#F5F3F0]'
+                                }`}
+                              >
+                                <p className="text-xs font-semibold text-[#141916]">{prof.clientName}</p>
+                                <p className="mt-0.5 text-[11px] text-[#59605A]">
+                                  {prof.fitPreference} · {prof.source === 'in-house' ? 'Home Visit' : 'Shop'}
+                                </p>
+                                <p className="font-mono-tabular mt-1.5 text-[11px] text-[#1B271F]">
+                                  Chest {prof.measurements.chest}
+                                  {prof.unit} · Waist {prof.measurements.waist}
+                                  {prof.unit} · Shoulder {prof.measurements.shoulder}
+                                  {prof.unit}
+                                </p>
+                              </button>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {measurementMethod === 'custom-entered' && (
+                  <div className="mt-4 space-y-4 rounded-xl border border-[#DCD6CC] bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#141916]">
+                        Your Sizes for {selectedGarment.name}
+                      </span>
+                      <div className="inline-flex rounded-md border border-[#CEC7BA] bg-[#F5F3F0] p-0.5">
+                        {(['in', 'cm'] as const).map((u) => (
+                          <button
+                            key={u}
+                            type="button"
+                            onClick={() => setUnit(u)}
+                            className={`rounded-xs px-2.5 py-1 text-xs font-medium ${
+                              unit === u ? 'bg-[#1B271F] text-white' : 'text-[#59605A]'
+                            }`}
+                          >
+                            {u === 'in' ? 'Inches' : 'cm'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {selectedGarment.measurementKeys.map((key) => {
+                        const def = MEASUREMENT_FIELDS[key];
+                        if (!def) return null;
+                        return (
+                          <div key={key}>
+                            <label className="mb-1 block text-xs font-medium text-[#141916]">
+                              {def.label} ({unit})
+                            </label>
+                            <input
+                              type="number"
+                              step="0.25"
+                              min="5"
+                              max="220"
+                              value={customMeasures[key] ?? ''}
+                              onChange={(e) =>
+                                setCustomMeasures((prev) => ({
+                                  ...prev,
+                                  [key]: parseFloat(e.target.value) || 0,
+                                }))
+                              }
+                              className="font-mono-tabular h-9 w-full rounded-lg border border-[#CEC7BA] bg-white px-2.5 text-xs text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                            />
+                            <p className="mt-0.5 text-[10px] text-[#6B7075]">{def.hint}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {isOwner && (
+                      <div className="grid grid-cols-1 gap-3 border-t border-[#DCD6CC] pt-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={saveProfileName}
+                          onChange={(e) => setSaveProfileName(e.target.value)}
+                          placeholder="Owner: Save these sizes to Fit Blocks (Client Name)"
+                          className="h-9 rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        />
+                        <input
+                          type="tel"
+                          value={saveProfilePhone}
+                          onChange={(e) => setSaveProfilePhone(e.target.value)}
+                          placeholder="Client phone (if saving Fit Block)"
+                          className="h-9 rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 5: Final Review & Send */}
+            {activeStep === 5 && (
+              <div className="space-y-5 rounded-xl border border-[#1B271F]/30 bg-[#F5F3F0] p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCD6CC] pb-4">
+                  <div>
+                    <div className="flex items-center gap-2 text-[#1B271F]">
+                      <CheckCircle2 className="h-4 w-4" />
+                      <h3 className="text-sm font-semibold text-[#141916]">{t.step5Title}</h3>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#59605A]">
+                      Double-check your choices below, add to bag if stitching more outfits, or send your tailoring request straight away.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Final Review Grid */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
+                  <div className="rounded-lg border border-[#DCD6CC] bg-white p-4 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#141916]">1. Outfit &amp; Cloth Category</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(1)}
+                        className="text-[11px] font-semibold text-[#1B271F] hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                    <p className="text-[#474D48]">
+                      <strong className="text-[#141916]">{audienceDisplay}:</strong> {selectedGarment.name}
+                    </p>
+                    <p className="text-[#474D48]">
+                      <strong className="text-[#141916]">Cloth:</strong>{' '}
+                      {fabricSource === 'vault' ? selectedClothCategory.name : ownFabricNote}
+                    </p>
+                    <p className="font-mono-tabular text-[#59605A]">
+                      ~{selectedGarment.requiredMeters}m needed · Ready in ~{selectedGarment.estimatedDays} days
+                    </p>
                   </div>
 
-                  {isOwner && (
-                    <div className="grid grid-cols-1 gap-3 border-t border-[#E2E2DE] pt-3 sm:grid-cols-2">
-                      <input
-                        type="text"
-                        value={saveProfileName}
-                        onChange={(e) => setSaveProfileName(e.target.value)}
-                        placeholder="Owner: Save these sizes to Fit Blocks (Client Name)"
-                        className="h-9 rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      />
-                      <input
-                        type="tel"
-                        value={saveProfilePhone}
-                        onChange={(e) => setSaveProfilePhone(e.target.value)}
-                        placeholder="Client phone (if saving Fit Block)"
-                        className="h-9 rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                      />
+                  <div className="rounded-lg border border-[#DCD6CC] bg-white p-4 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#141916]">2. Size &amp; Location</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(4)}
+                        className="text-[11px] font-semibold text-[#1B271F] hover:underline"
+                      >
+                        Edit
+                      </button>
                     </div>
-                  )}
+                    <p className="text-[#474D48]">
+                      <strong className="text-[#141916]">Method:</strong>{' '}
+                      {measurementMethod === 'online-in-house'
+                        ? 'Home Visit Measurement'
+                        : measurementMethod === 'offline-centre'
+                          ? 'Lucknow Shop Visit'
+                          : measurementMethod === 'saved-profile'
+                            ? 'Saved Fit Block'
+                            : `Custom Entered (${unit})`}
+                    </p>
+                    {(measurementMethod === 'online-in-house' || measurementMethod === 'offline-centre') && (
+                      <p className="text-[#474D48]">
+                        {visitDate} · {visitSlot}
+                      </p>
+                    )}
+                    {measurementMethod === 'online-in-house' && (
+                      <p className="text-[#474D48]">
+                        Address: {visitAddress || 'Not entered yet — click Edit above'}
+                      </p>
+                    )}
+                    {visitCoords && measurementMethod === 'online-in-house' && (
+                      <a
+                        href={buildGoogleMapsPinUrl(visitCoords)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#1B271F] hover:underline"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        <span>View Pinned Map Location</span>
+                      </a>
+                    )}
+                    {measurementMethod === 'offline-centre' && (
+                      <a
+                        href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#1B271F] hover:underline"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        <span>Visit our shop Lucknow</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
+
+                {/* Sketch & Photo Attachments Preview */}
+                {(sketchDataUrl || referencePhotoDataUrl) && (
+                  <div className="rounded-lg border border-[#DCD6CC] bg-white p-4">
+                    <div className="mb-2.5 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#141916]">Attached Drawing &amp; Reference Photo</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(3)}
+                        className="text-[11px] font-semibold text-[#1B271F] hover:underline"
+                      >
+                        Change
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {sketchDataUrl && (
+                        <div className="overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] p-2">
+                          <p className="mb-1 text-[11px] font-medium text-[#59605A]">Your Drawn Sketch</p>
+                          <img
+                            src={sketchDataUrl}
+                            alt="Customer design sketch"
+                            className="max-h-36 w-full rounded object-contain bg-white"
+                          />
+                        </div>
+                      )}
+                      {referencePhotoDataUrl && (
+                        <div className="overflow-hidden rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] p-2">
+                          <p className="mb-1 truncate text-[11px] font-medium text-[#59605A]">
+                            Uploaded Photo ({referencePhotoName || 'Sample'})
+                          </p>
+                          <img
+                            src={referencePhotoDataUrl}
+                            alt="Uploaded reference photo"
+                            className="max-h-36 w-full rounded object-contain bg-white"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Final Direct Send Form */}
+                <form
+                  onSubmit={handleRaiseRequestNow}
+                  className="space-y-3 rounded-xl border border-[#DCD6CC] bg-white p-5"
+                >
+                  <p className="text-xs font-semibold text-[#141916]">
+                    {t.raiseRequestTitle} ({STORE_CONTACT.email})
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      required
+                      value={clientName}
+                      onChange={(e) => setClientName(e.target.value)}
+                      placeholder="Your full name *"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      value={clientPhone}
+                      onChange={(e) => setClientPhone(e.target.value)}
+                      placeholder="Phone / WhatsApp *"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                    />
+                    <input
+                      type="email"
+                      value={clientEmail}
+                      onChange={(e) => setClientEmail(e.target.value)}
+                      placeholder="Email (optional)"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
+                    />
+                  </div>
+
+                  {directError && (
+                    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {directError}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={handleAddToBag}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#141916] bg-white px-4 py-2.5 text-xs font-semibold text-[#141916] transition-colors hover:bg-[#ECE8E2]"
+                    >
+                      <Calendar className="h-4 w-4" />
+                      <span>{t.addToBagBtn}</span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={submittingDirect}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1B271F] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#27392D] disabled:opacity-60"
+                    >
+                      <Mail className="h-4 w-4" />
+                      <span>{submittingDirect ? t.submittingBtn : t.raiseRequestBtn}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {directOrderResult && (
+                  <div className="space-y-2 rounded-xl border border-[#1B271F]/30 bg-white p-4 text-xs">
+                    <p className="font-semibold text-[#1B271F]">
+                      Request {directOrderResult.orderNumber} Saved — Thank You!
+                    </p>
+                    <p className="text-[11px] text-[#474D48]">
+                      {directOrderResult.emailDelivery?.note ||
+                        `All style details, measurements, and attachments are saved for ${STORE_CONTACT.email}.`}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <a
+                        href={buildCustomMailto(directOrderResult)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#1B271F] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#27392D]"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>Email Summary Now</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/918853584405?text=${encodeURIComponent(
+                          `Hello Idrisian Bros, Custom Request ${directOrderResult.orderNumber} for ${selectedGarment.name} (${gender}) by ${directOrderResult.clientName} (${directOrderResult.phone}). Cloth: ${fabricSource === 'vault' ? selectedClothCategory.name : ownFabricNote}. Styles: ${Object.values(styleSelections).join(', ')}.`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#CEC7BA] px-3 py-2 text-[11px] font-semibold text-[#141916] hover:bg-[#ECE8E2]"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span>Send on WhatsApp (8853584405)</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Guided Step Footer Navigation (Back / Next Step) */}
+            <div className="flex items-center justify-between gap-3 border-t border-[#DCD6CC] pt-4">
+              <button
+                type="button"
+                disabled={activeStep === 1}
+                onClick={() => setActiveStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4 | 5) : s))}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CEC7BA] bg-white px-4 py-2 text-xs font-semibold text-[#141916] hover:bg-[#ECE8E2] disabled:opacity-40"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Previous Step</span>
+              </button>
+
+              <span className="font-mono-tabular text-xs text-[#59605A]">
+                Step {activeStep} of 5
+              </span>
+
+              {activeStep < 5 ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveStep((s) => (s < 5 ? ((s + 1) as 1 | 2 | 3 | 4 | 5) : s))}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B271F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#27392D]"
+                >
+                  <span>{activeStep === 4 ? 'Review Final Step' : 'Next Step'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(1)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#CEC7BA] bg-white px-4 py-2 text-xs font-semibold text-[#141916] hover:bg-[#ECE8E2]"
+                >
+                  <span>Start Another Outfit</span>
+                </button>
               )}
             </div>
           </div>
 
-          {/* Right Sticky Specification & Direct Request Email Card */}
+          {/* Right Sticky Live Summary Card */}
           <aside className="lg:col-span-4">
-            <div className="sticky top-24 rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-[#E2E2DE] pb-4">
+            <div className="sticky top-24 rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-[#DCD6CC] pb-4">
                 <div>
-                  <p className="text-xs text-[#5C6066]">Your Design Summary</p>
-                  <h3 className="font-display text-2xl font-semibold text-[#141517]">
+                  <p className="text-xs text-[#59605A]">Your Live Design</p>
+                  <h3 className="font-display text-2xl font-semibold text-[#141916]">
                     {selectedGarment.name}
                   </h3>
                 </div>
-                <Scissors className="h-5 w-5 text-[#162C25]" />
+                <Scissors className="h-5 w-5 text-[#1B271F]" />
               </div>
 
               <dl className="space-y-2 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#5C6066]">For</dt>
-                  <dd className="font-medium text-[#141517]">
-                    {gender === 'men' ? 'Men’s Wear' : 'Women’s Wear'}
+                  <dt className="text-[#59605A]">Category</dt>
+                  <dd className="font-medium text-[#141916]">{audienceDisplay}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#59605A]">Cloth Type</dt>
+                  <dd className="max-w-[180px] truncate font-medium text-[#141916]">
+                    {fabricSource === 'vault' ? selectedClothCategory.name : ownFabricNote || 'Own Cloth'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#5C6066]">Cloth</dt>
-                  <dd className="max-w-[190px] truncate font-medium text-[#141517]">
-                    {fabricSource === 'vault' ? selectedFabric.sampleCode : ownFabricNote || 'Own Cloth'}
+                  <dt className="text-[#59605A]">Cloth Needed</dt>
+                  <dd className="font-mono-tabular font-medium text-[#141916]">
+                    ~{selectedGarment.requiredMeters} meters
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#5C6066]">Cloth Needed</dt>
-                  <dd className="font-mono-tabular font-medium text-[#141517]">
-                    {selectedGarment.requiredMeters} meters
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-[#5C6066]">Ready In</dt>
-                  <dd className="font-mono-tabular font-medium text-[#141517]">
+                  <dt className="text-[#59605A]">Ready In</dt>
+                  <dd className="font-mono-tabular font-medium text-[#141916]">
                     ~{selectedGarment.estimatedDays} days
                   </dd>
                 </div>
               </dl>
 
-              <div className="border-t border-[#E2E2DE] pt-3 text-xs">
-                <p className="font-semibold text-[#141517]">Chosen Style Details</p>
-                <ul className="mt-1.5 space-y-1 text-[#4F5359]">
+              <div className="border-t border-[#DCD6CC] pt-3 text-xs">
+                <p className="font-semibold text-[#141916]">Picked Styles</p>
+                <ul className="mt-1.5 space-y-1 text-[#474D48]">
                   {Object.entries(styleSelections).map(([k, v]) => (
                     <li key={k}>• {v}</li>
                   ))}
@@ -1062,101 +1593,43 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                       • <strong>{d.category}:</strong> {d.value}
                     </li>
                   ))}
-                  {monogram.trim() && <li>• Initials: "{monogram.trim()}"</li>}
+                  {sketchDataUrl && <li className="text-[#1B271F] font-medium">• Drawn Sketch Attached</li>}
+                  {referencePhotoDataUrl && (
+                    <li className="text-[#1B271F] font-medium">
+                      • Photo Attached ({referencePhotoName || 'Image'})
+                    </li>
+                  )}
+                  {monogram.trim() && <li>• Initials: &ldquo;{monogram.trim()}&rdquo;</li>}
                   {tailoringNotes.trim() && <li>• Note: {tailoringNotes.trim()}</li>}
                 </ul>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddToBag}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#141517] bg-white px-4 py-2.5 text-xs font-semibold text-[#141517] transition-colors hover:bg-[#EFEFED]"
-              >
-                <Calendar className="h-4 w-4" />
-                <span>{t.addToBagBtn}</span>
-              </button>
-
-              {addedBanner && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#162C25]/25 bg-white px-3 py-2 text-xs font-medium text-[#162C25]">
-                  <Check className="h-4 w-4 shrink-0" />
-                  <span>{addedBanner}</span>
-                </div>
-              )}
-
-              {/* Direct Raise Request & Email Section */}
-              <form onSubmit={handleRaiseRequestNow} className="space-y-3 border-t border-[#E2E2DE] pt-4">
-                <p className="text-xs font-semibold text-[#141517]">
-                  {t.raiseRequestTitle} ({STORE_CONTACT.email})
-                </p>
-                <input
-                  type="text"
-                  required
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  placeholder="Your full name"
-                  className="h-9 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="Phone number"
-                  className="h-9 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                />
-                <input
-                  type="email"
-                  value={clientEmail}
-                  onChange={(e) => setClientEmail(e.target.value)}
-                  placeholder="Your email (optional)"
-                  className="h-9 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-xs focus:border-[#162C25] focus:outline-none"
-                />
-
-                {directError && (
-                  <p className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700">
-                    {directError}
-                  </p>
+              <div className="space-y-2 border-t border-[#DCD6CC] pt-4">
+                {activeStep !== 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep(5)}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B271F] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#27392D]"
+                  >
+                    <span>Go to Final Step &amp; Send</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 )}
 
                 <button
-                  type="submit"
-                  disabled={submittingDirect}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#162C25] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1E3B32] disabled:opacity-60"
+                  type="button"
+                  onClick={handleAddToBag}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#141916] bg-white px-4 py-2.5 text-xs font-semibold text-[#141916] transition-colors hover:bg-[#ECE8E2]"
                 >
-                  <Mail className="h-3.5 w-3.5" />
-                  <span>{submittingDirect ? t.submittingBtn : t.raiseRequestBtn}</span>
+                  <Calendar className="h-4 w-4" />
+                  <span>{t.addToBagBtn}</span>
                 </button>
-              </form>
+              </div>
 
-              {directOrderResult && (
-                <div className="space-y-2 rounded-lg border border-[#162C25]/30 bg-white p-3.5 text-xs">
-                  <p className="font-semibold text-[#162C25]">
-                    Request {directOrderResult.orderNumber} Saved
-                  </p>
-                  <p className="text-[11px] text-[#4F5359]">
-                    {directOrderResult.emailDelivery?.note ||
-                      `All style details saved and ready to send to ${STORE_CONTACT.email}.`}
-                  </p>
-                  <div className="flex flex-col gap-1.5 pt-1">
-                    <a
-                      href={buildCustomMailto(directOrderResult)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#162C25] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#1E3B32]"
-                    >
-                      <Mail className="h-3.5 w-3.5" />
-                      <span>Email Full Style Details Now</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/918853584405?text=${encodeURIComponent(
-                        `Hello Idrisian Bros, Custom Request ${directOrderResult.orderNumber} for ${selectedGarment.name} (${gender}) by ${directOrderResult.clientName} (${directOrderResult.phone}). Styles: ${Object.values(styleSelections).join(', ')}${customStyleDetails.length ? ', ' + customStyleDetails.map((d) => `${d.category}: ${d.value}`).join(', ') : ''}.`
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#D4D4CE] px-3 py-2 text-[11px] font-semibold text-[#141517] hover:bg-[#EFEFED]"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      <span>Send Details on WhatsApp (8853584405)</span>
-                    </a>
-                  </div>
+              {addedBanner && (
+                <div className="flex items-center gap-2 rounded-lg border border-[#1B271F]/25 bg-white px-3 py-2 text-xs font-medium text-[#1B271F]">
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>{addedBanner}</span>
                 </div>
               )}
             </div>

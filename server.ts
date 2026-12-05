@@ -14,7 +14,9 @@ import { createServer as createViteServer } from 'vite';
 import {
   FABRIC_CATALOG,
   GARMENT_TEMPLATES,
+  LUCKNOW_SHOP_COORDS,
   MEASUREMENT_FIELDS,
+  STEP2_CLOTH_CATEGORIES,
   STYLE_VISUAL_GUIDES,
   TIME_SLOTS,
 } from './src/data/catalog';
@@ -22,8 +24,10 @@ import type {
   AppointmentBooking,
   AssistantClientAction,
   AtelierStatePayload,
+  AudienceGender,
   EmailDeliveryStatus,
   LanguageCode,
+  LocationCoords,
   MeasurementProfile,
   OrderRecord,
   OrderStatus,
@@ -189,10 +193,73 @@ function requireOwner(
   next();
 }
 
+function normalizeGender(raw: unknown): AudienceGender {
+  if (raw === 'women') return 'women';
+  if (raw === 'kids') return 'kids';
+  return 'men';
+}
+
+function genderDisplayLabel(g: AudienceGender): string {
+  if (g === 'women') return 'Womenswear';
+  if (g === 'kids') return 'Kidswear';
+  return 'Menswear';
+}
+
+function sanitizeCoords(raw: unknown): LocationCoords | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as { lat?: unknown; lng?: unknown };
+  const lat = Number(obj.lat);
+  const lng = Number(obj.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return undefined;
+  return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+}
+
+function sanitizeImageDataUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  // Allow compressed PNG / JPEG / WEBP data URLs up to ~2.5 MB
+  if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return undefined;
+  }
+  if (trimmed.length > 2_600_000) return undefined;
+  return trimmed;
+}
+
+function parseDataUrlAttachment(
+  dataUrl: string,
+  baseName: string
+): { filename: string; content: Buffer; contentType: string } | null {
+  const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp));base64,(.+)$/);
+  if (!match) return null;
+  const contentType = match[1];
+  const ext = match[2] === 'jpeg' ? 'jpg' : match[2];
+  return {
+    filename: `${baseName}.${ext}`,
+    content: Buffer.from(match[3], 'base64'),
+    contentType,
+  };
+}
+
+function mapPinLink(coords?: LocationCoords): string {
+  if (!coords) return '';
+  return `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+}
+
+interface PendingResetOtp {
+  codeHash: string;
+  expiresAt: number;
+  attempts: number;
+}
+
+let activeResetOtp: PendingResetOtp | null = null;
+
 async function sendStoreEmail(params: {
   subject: string;
   text: string;
   replyTo?: string;
+  attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
 }): Promise<EmailDeliveryStatus> {
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
@@ -221,6 +288,7 @@ async function sendStoreEmail(params: {
       replyTo: params.replyTo || undefined,
       subject: params.subject,
       text: params.text,
+      attachments: params.attachments,
     });
 
     return {
@@ -443,10 +511,53 @@ function writeStore(next: AtelierStatePayload): void {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '8mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Reverse geocoding proxy for interactive map pins (prevents browser CORS errors & protects server call)
+  app.post('/api/maps/reverse-geocode', async (req, res) => {
+    const body = req.body as { lat?: unknown; lng?: unknown };
+    const coords = sanitizeCoords({ lat: body.lat, lng: body.lng });
+    if (!coords) {
+      res.status(400).json({ error: 'Valid lat and lng coordinates are required.' });
+      return;
+    }
+
+    const mapsKey = (process.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+    if (!mapsKey) {
+      res.json({
+        formattedAddress: `Pinned Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`,
+      });
+      return;
+    }
+
+    try {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${coords.lat},${coords.lng}&key=${encodeURIComponent(mapsKey)}`;
+      const upstream = await fetch(url);
+      if (upstream.status === 429) {
+        res.status(429).json({ error: 'RESOURCE_EXHAUSTED' });
+        return;
+      }
+      const data = (await upstream.json()) as {
+        status?: string;
+        results?: Array<{ formatted_address?: string }>;
+      };
+      if (data.status === 'OVER_QUERY_LIMIT') {
+        res.status(429).json({ error: 'RESOURCE_EXHAUSTED' });
+        return;
+      }
+      const formattedAddress =
+        data.results?.[0]?.formatted_address ||
+        `Pinned Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`;
+      res.json({ formattedAddress, status: data.status });
+    } catch {
+      res.json({
+        formattedAddress: `Pinned Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`,
+      });
+    }
   });
 
   // Owner Credential Manager routes (restricted to khansamuel678@gmail.com)
@@ -572,6 +683,118 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.post('/api/auth/request-reset', async (req, res) => {
+    const body = req.body as { email?: string };
+    const email = String(body.email || '').trim().toLowerCase();
+    if (email !== OWNER_EMAIL) {
+      res.status(403).json({ error: `Password reset is restricted to ${OWNER_EMAIL}.` });
+      return;
+    }
+
+    const envPass = (process.env.OWNER_PASSCODE || '').trim();
+    if (envPass) {
+      res.json({
+        ok: true,
+        emailed: false,
+        message: 'Server OWNER_PASSCODE secret is currently active. Update or remove OWNER_PASSCODE in Settings -> Secrets to change your passcode.',
+      });
+      return;
+    }
+
+    const record = readAuthRecord();
+    if (!record.passwordHash) {
+      res.json({
+        ok: true,
+        emailed: false,
+        message: 'No owner password has been created or saved yet! Use the setup form to choose your first password directly.',
+      });
+      return;
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+
+    const delivery = await sendStoreEmail({
+      subject: 'Idrisian Bros — Owner Password Reset Code',
+      text: [
+        `Hello ${OWNER_EMAIL},`,
+        '',
+        `Your 6-digit password reset verification code is: ${code}`,
+        'This code expires in 15 minutes.',
+        '',
+        'If you did not request this reset, please ignore this email.',
+      ].join('\n'),
+    });
+
+    if (!delivery.sent) {
+      res.json({
+        ok: true,
+        emailed: false,
+        message: `Automatic reset email requires SMTP_USER & SMTP_PASS in Secrets. Alternatively, add OWNER_PASSCODE in Settings -> Secrets to set a new passcode immediately.`,
+      });
+      return;
+    }
+
+    activeResetOtp = {
+      codeHash,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+      attempts: 0,
+    };
+
+    res.json({
+      ok: true,
+      emailed: true,
+      message: `A 6-digit reset code was sent to ${OWNER_EMAIL}.`,
+    });
+  });
+
+  app.post('/api/auth/confirm-reset', (req, res) => {
+    const body = req.body as { email?: string; code?: string; newPassword?: string };
+    const email = String(body.email || '').trim().toLowerCase();
+    const code = String(body.code || '').trim();
+    const newPassword = String(body.newPassword || '');
+
+    if (email !== OWNER_EMAIL) {
+      res.status(403).json({ error: `Restricted to ${OWNER_EMAIL}.` });
+      return;
+    }
+    if (!activeResetOtp || Date.now() > activeResetOtp.expiresAt) {
+      activeResetOtp = null;
+      res.status(400).json({ error: 'Reset code expired or not requested. Please request a new code.' });
+      return;
+    }
+    if (activeResetOtp.attempts >= 5) {
+      activeResetOtp = null;
+      res.status(429).json({ error: 'Too many invalid attempts. Please request a new reset code.' });
+      return;
+    }
+
+    const candidateHash = crypto.createHash('sha256').update(code).digest('hex');
+    if (!crypto.timingSafeEqual(Buffer.from(candidateHash), Buffer.from(activeResetOtp.codeHash))) {
+      activeResetOtp.attempts += 1;
+      res.status(401).json({ error: 'Incorrect reset code.' });
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+      return;
+    }
+
+    activeResetOtp = null;
+    const record = readAuthRecord();
+    const now = new Date().toISOString();
+    const nextRecord: OwnerAuthRecord = {
+      ...record,
+      passwordHash: hashOwnerPassword(newPassword),
+      tokenEpoch: record.tokenEpoch + 1,
+      updatedAt: now,
+    };
+    writeAuthRecord(nextRecord);
+    const token = issueOwnerToken(nextRecord.tokenEpoch);
+    res.json({ ok: true, token, status: buildAuthStatusPayload(true) });
+  });
+
   app.get('/api/state', (req, res) => {
     const store = readStore();
     const authenticated = verifyOwnerToken(req.headers.authorization);
@@ -621,7 +844,7 @@ async function startServer() {
       id: body.id || `prof-${Date.now()}`,
       clientName: String(body.clientName).trim(),
       phone: String(body.phone).trim(),
-      gender: body.gender === 'women' ? 'women' : 'men',
+      gender: normalizeGender(body.gender),
       unit: body.unit === 'cm' ? 'cm' : 'in',
       source: body.source === 'in-house' || body.source === 'centre' ? body.source : 'self',
       fitPreference:
@@ -666,6 +889,9 @@ async function startServer() {
 
     const mode = body.mode === 'offline-centre' ? 'offline-centre' : 'online-home';
     const prefix = mode === 'online-home' ? 'HM' : 'CT';
+    const cleanCoords = sanitizeCoords(body.locationCoords);
+    const cleanGender = normalizeGender(body.gender);
+
     const booking: AppointmentBooking = {
       id: `appt-${Date.now()}`,
       bookingRef: `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -674,10 +900,11 @@ async function startServer() {
       phone: String(body.phone).trim(),
       email: String(body.email || '').trim(),
       address: body.address ? String(body.address).trim() : undefined,
+      locationCoords: mode === 'online-home' ? cleanCoords : cleanCoords || LUCKNOW_SHOP_COORDS,
       centreBranch: body.centreBranch ? String(body.centreBranch).trim() : undefined,
       preferredDate: String(body.preferredDate),
       timeSlot: String(body.timeSlot),
-      gender: body.gender === 'women' ? 'women' : 'men',
+      gender: cleanGender,
       tailorPreference:
         body.tailorPreference === 'female-specialist' || body.tailorPreference === 'master-cutter'
           ? body.tailorPreference
@@ -696,11 +923,14 @@ async function startServer() {
       `Phone: ${booking.phone}`,
       `Client Email: ${booking.email || 'Not provided'}`,
       `Location: ${booking.mode === 'online-home' ? booking.address || 'Not provided' : booking.centreBranch || CENTRE_ADDRESS}`,
+      booking.locationCoords ? `Google Map Pin: ${mapPinLink(booking.locationCoords)}` : '',
       `Date & Slot: ${booking.preferredDate} · ${booking.timeSlot}`,
-      `Wardrobe: ${booking.gender === 'women' ? 'Womenswear' : 'Menswear'} (${booking.tailorPreference})`,
+      `Wardrobe: ${genderDisplayLabel(booking.gender)} (${booking.tailorPreference})`,
       `Garments: ${booking.garmentsInterested.join(', ') || 'General Fitting'}`,
       `Notes: ${booking.notes || 'None'}`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     booking.emailDelivery = await sendStoreEmail({
       subject: `Appointment ${booking.bookingRef} — ${booking.clientName} (${booking.preferredDate})`,
@@ -782,10 +1012,23 @@ async function startServer() {
     }
 
     const mode = body.mode === 'offline-centre' ? 'offline-centre' : 'online-home';
-    const hasOnlineInHouse = body.items.some(
+    const orderLocationCoords = sanitizeCoords(body.locationCoords);
+
+    const sanitizedItems = body.items.map((item) => {
+      if (item.kind !== 'tailoring') return item;
+      return {
+        ...item,
+        gender: normalizeGender(item.gender),
+        sketchDataUrl: sanitizeImageDataUrl(item.sketchDataUrl),
+        referencePhotoDataUrl: sanitizeImageDataUrl(item.referencePhotoDataUrl),
+        locationCoords: sanitizeCoords(item.locationCoords),
+      };
+    });
+
+    const hasOnlineInHouse = sanitizedItems.some(
       (i) => i.kind === 'tailoring' && i.measurementMethod === 'online-in-house'
     );
-    const hasCentreMeasure = body.items.some(
+    const hasCentreMeasure = sanitizedItems.some(
       (i) => i.kind === 'tailoring' && i.measurementMethod === 'offline-centre'
     );
 
@@ -794,7 +1037,7 @@ async function startServer() {
       initialStatus = 'In-House Measurement Scheduled';
     } else if (hasCentreMeasure) {
       initialStatus = 'Centre Measurement Logged';
-    } else if (body.items.some((i) => i.kind === 'tailoring')) {
+    } else if (sanitizedItems.some((i) => i.kind === 'tailoring')) {
       initialStatus = 'Cutting & Stitching';
     }
 
@@ -806,12 +1049,13 @@ async function startServer() {
       phone: String(body.phone).trim(),
       email: String(body.email || '').trim(),
       address: String(body.address || '').trim(),
+      locationCoords: mode === 'online-home' ? orderLocationCoords : undefined,
       centreBranch: body.centreBranch ? String(body.centreBranch).trim() : undefined,
       paymentMethod:
         body.paymentMethod === 'Confirm at Centre' || body.paymentMethod === 'Cash on Delivery'
           ? body.paymentMethod
           : 'Confirm on Call / Email',
-      items: body.items,
+      items: sanitizedItems,
       subtotal: Number(body.subtotal || 0),
       fittingFee: Number(body.fittingFee || 0),
       total: Number(body.total || 0),
@@ -820,10 +1064,20 @@ async function startServer() {
       createdAt: new Date().toISOString(),
     };
 
+    const emailAttachments: Array<{ filename: string; content: Buffer; contentType: string }> = [];
+
     const itemsSummary = order.items
-      .map((i) => {
+      .map((i, idx) => {
         if (i.kind === 'cloth') {
           return `- Cloth Sample [${i.sampleCode || 'SAMPLE'}]: ${i.fabricName} (${i.mill}) — Qty: ${i.quantity} ${i.unitLabel}`;
+        }
+        if (i.sketchDataUrl) {
+          const att = parseDataUrlAttachment(i.sketchDataUrl, `${order.orderNumber}-sketch-${idx + 1}`);
+          if (att) emailAttachments.push(att);
+        }
+        if (i.referencePhotoDataUrl) {
+          const att = parseDataUrlAttachment(i.referencePhotoDataUrl, `${order.orderNumber}-photo-${idx + 1}`);
+          if (att) emailAttachments.push(att);
         }
         const styleLines = Object.entries(i.styleSelections || {})
           .map(([k, v]) => `    * ${k}: ${v}`)
@@ -839,17 +1093,21 @@ async function startServer() {
         const visitLine = i.visitDate
           ? `    * Appointment / Slot: ${i.visitDate} (${i.visitSlot || ''}) @ ${i.visitAddress || i.centreBranch || order.address}`
           : '';
+        const itemPin = i.locationCoords ? `    * Item Map Pin: ${mapPinLink(i.locationCoords)}` : '';
         return [
-          `- Tailoring Request: ${i.garmentName} [${i.gender === 'women' ? 'Womenswear' : 'Menswear'}]`,
-          `  Cloth Source: ${i.fabricSource === 'vault' ? i.fabricName : `Client Fabric (CMT): ${i.fabricName}`} (~${i.fabricMeters}m)`,
+          `- Tailoring Request: ${i.garmentName} [${genderDisplayLabel(i.gender)}]`,
+          `  Cloth Choice: ${i.fabricSource === 'vault' ? i.fabricName : `Client Fabric (CMT): ${i.fabricName}`} (~${i.fabricMeters}m)`,
           `  Measurement Method: ${i.measurementMethod}${i.measurementProfileName ? ` (${i.measurementProfileName})` : ''}`,
           i.tailorPreference ? `  Tailor Assignment: ${i.tailorPreference}` : '',
           styleLines ? `  Selected Styles:\n${styleLines}` : '',
           customLines ? `  Custom Added Styles:\n${customLines}` : '',
+          i.sketchDataUrl ? `  Drawn Sample Sketch: Attached (${order.orderNumber}-sketch-${idx + 1})` : '',
+          i.referencePhotoDataUrl ? `  Reference Photo: Attached (${order.orderNumber}-photo-${idx + 1})` : '',
           i.monogram ? `  Monogram: ${i.monogram}` : '',
           i.tailoringNotes ? `  Tailoring Notes: ${i.tailoringNotes}` : '',
           measureDims,
           visitLine,
+          itemPin,
         ]
           .filter(Boolean)
           .join('\n');
@@ -865,10 +1123,14 @@ async function startServer() {
         `Client Email: ${order.email || 'Not provided'}`,
         `Service Mode: ${order.mode === 'online-home' ? 'Online · Home Measure / Delivery' : 'Offline · Atelier Centre'}`,
         `Address / Branch: ${order.address}`,
+        order.locationCoords ? `Google Map Pin: ${mapPinLink(order.locationCoords)}` : '',
         `Confirmation Preference: ${order.paymentMethod}`,
         `\nFull Item & Customization Specifications:\n${itemsSummary}`,
-      ].join('\n'),
+      ]
+        .filter(Boolean)
+        .join('\n'),
       replyTo: order.email || undefined,
+      attachments: emailAttachments.length > 0 ? emailAttachments : undefined,
     });
 
     const store = readStore();
@@ -889,11 +1151,12 @@ async function startServer() {
           phone: order.phone,
           email: order.email,
           address: item.visitAddress || order.address,
+          locationCoords: item.locationCoords || order.locationCoords,
           preferredDate: item.visitDate,
           timeSlot: item.visitSlot || '12:00 PM – 01:30 PM',
           gender: item.gender,
           tailorPreference:
-            item.tailorPreference || (item.gender === 'women' ? 'female-specialist' : 'master-cutter'),
+            item.tailorPreference || (item.gender === 'women' ? 'female-specialist' : item.gender === 'kids' ? 'any' : 'master-cutter'),
           garmentsInterested: [item.garmentName],
           notes: `Linked to Request ${order.orderNumber} (${item.fabricName}). Styles: ${extraStyles}`,
           status: 'Scheduled',
@@ -965,17 +1228,17 @@ async function startServer() {
       {
         name: 'search_cloth_catalog',
         description:
-          'Search Idrisian Bros cloth samples, men’s and women’s tailoring garments, and collar/cuff/lapel/pleat visual style guides.',
+          'Search Idrisian Bros cloth categories (Pure Cotton, Polyester & TR, Linen, Wool, Silk), cloth samples, men’s/women’s/kids’ tailoring garments, and collar/cuff/lapel/pleat visual style guides.',
         parameters: {
           type: Type.OBJECT,
           properties: {
             query: {
               type: Type.STRING,
-              description: 'Keyword such as poplin, linen, sherwani, palazzo, collar, cuff, suit, blazer, blouse, etc.',
+              description: 'Keyword such as cotton, polyester, linen, kids, sherwani, palazzo, collar, cuff, suit, blazer, frock, blouse, etc.',
             },
             gender: {
               type: Type.STRING,
-              description: 'Optional filter: "men", "women", or "all".',
+              description: 'Optional filter: "men", "women", "kids", or "all".',
             },
           },
           required: ['query'],
@@ -1018,7 +1281,7 @@ async function startServer() {
             target: {
               type: Type.STRING,
               description:
-                'One of: "cloth-vault", "tailoring-studio", "measurement-vault", "appointments-desk", "faqs", "bag".',
+                'One of: "cloth-vault", "tailoring-studio", "appointments-desk", "bag".',
             },
           },
           required: ['target'],
@@ -1045,19 +1308,19 @@ async function startServer() {
       {
         name: 'customize_garment',
         description:
-          'Select a men’s or women’s garment in the Custom Stitch studio with specific fabric, collar, cuff, lapel, pleat, monogram, and extra notes, and optionally add it directly to the Request Bag.',
+          'Select a men’s, women’s, or kids’ garment in the Custom Stitch studio with cloth category, collar, cuff, lapel, pleat, monogram, and extra notes, and optionally add it directly to the Request Bag.',
         parameters: {
           type: Type.OBJECT,
           properties: {
-            gender: { type: Type.STRING, description: '"men" or "women"' },
+            gender: { type: Type.STRING, description: '"men", "women", or "kids"' },
             garmentIdOrName: {
               type: Type.STRING,
               description:
-                'Garment ID (e.g. men-shirt, men-pant, men-coat-blazer, men-2pc-suit, men-safari, men-sherwani, men-kurta-pajama, women-shirt, women-pant, women-coat-blazer, women-suit-safari, women-sherwani-indo, women-kurti-salwar, women-blouse, women-dress-lehenga) or plain name.',
+                'Garment ID (e.g. men-shirt, men-pant, men-coat, men-blazer, men-2pc-suit, men-safari, men-sherwani, women-shirt, women-kurti-salwar, women-blouse, kids-shirt, kids-pant, kids-coat, kids-blazer, kids-suit-blazer, kids-safari, kids-kurta-sherwani, kids-frock-lehenga) or plain name.',
             },
             fabricIdOrName: {
               type: Type.STRING,
-              description: 'Optional cloth ID or cloth keyword, or "client-own" if customer has their own cloth.',
+              description: 'Optional cloth category or cloth keyword, or "client-own" if customer has their own cloth.',
             },
             ownFabricNote: {
               type: Type.STRING,
@@ -1094,7 +1357,7 @@ async function startServer() {
               type: Type.STRING,
               description: `One of: ${TIME_SLOTS.join(', ')}.`,
             },
-            gender: { type: Type.STRING, description: '"men" or "women".' },
+            gender: { type: Type.STRING, description: '"men", "women", or "kids".' },
             tailorPreference: {
               type: Type.STRING,
               description: '"master-cutter", "female-specialist", or "any".',
@@ -1111,13 +1374,13 @@ async function startServer() {
       },
       {
         name: 'save_measurement_profile',
-        description: 'Save or update a client measurement card in the Measurement Vault database.',
+        description: 'Save or update a client measurement card in the Measurement Vault database (Owner Only).',
         parameters: {
           type: Type.OBJECT,
           properties: {
             clientName: { type: Type.STRING, description: 'Client full name.' },
             phone: { type: Type.STRING, description: 'Client phone number.' },
-            gender: { type: Type.STRING, description: '"men" or "women".' },
+            gender: { type: Type.STRING, description: '"men", "women", or "kids".' },
             unit: { type: Type.STRING, description: '"in" or "cm".' },
             fitPreference: {
               type: Type.STRING,
@@ -1146,8 +1409,8 @@ async function startServer() {
             mode: { type: Type.STRING, description: '"online-home" or "offline-centre".' },
             address: { type: Type.STRING, description: 'Home address or Lucknow shop visit.' },
             garmentName: { type: Type.STRING, description: 'Outfit or cloth sample requested.' },
-            gender: { type: Type.STRING, description: '"men" or "women".' },
-            fabricName: { type: Type.STRING, description: 'Chosen cloth or "Own Cloth".' },
+            gender: { type: Type.STRING, description: '"men", "women", or "kids".' },
+            fabricName: { type: Type.STRING, description: 'Chosen cloth type/sample or "Own Cloth".' },
             styleNotes: { type: Type.STRING, description: 'All collar, cuff, pleat, button, or fit details.' },
           },
           required: ['clientName', 'phone', 'garmentName'],
@@ -1156,7 +1419,7 @@ async function startServer() {
       {
         name: 'lookup_store_records',
         description:
-          'Look up existing appointments, tailoring orders, or saved size cards by client name, phone, booking ref (HM-XXXX / CT-XXXX), or order number (SB-26-XXXX).',
+          'Look up existing appointments, tailoring orders, or saved size cards by client name, phone, booking ref (HM-XXXX / CT-XXXX), or order number (SB-26-XXXX) (Owner Only).',
         parameters: {
           type: Type.OBJECT,
           properties: {
@@ -1186,11 +1449,17 @@ async function startServer() {
     };
 
     const findGarment = (genderVal: string, q: string) => {
-      const g = genderVal === 'women' ? 'women' : 'men';
+      const g = normalizeGender(genderVal);
       const lower = q.toLowerCase();
+      const aliasId =
+        lower === 'men-coat-blazer'
+          ? 'men-blazer'
+          : lower === 'kids-shirt-pant'
+            ? 'kids-shirt'
+            : lower;
       const pool = GARMENT_TEMPLATES.filter((item) => item.gender === g);
       return (
-        pool.find((item) => item.id.toLowerCase() === lower) ||
+        pool.find((item) => item.id.toLowerCase() === aliasId) ||
         pool.find(
           (item) =>
             item.name.toLowerCase().includes(lower) ||
@@ -1208,6 +1477,19 @@ async function startServer() {
       if (name === 'search_cloth_catalog') {
         const q = String(args.query || '').toLowerCase();
         const genderFilter = String(args.gender || 'all').toLowerCase();
+
+        const clothCategories = STEP2_CLOTH_CATEGORIES.filter(
+          (c) =>
+            !q ||
+            c.name.toLowerCase().includes(q) ||
+            c.simpleTagline.toLowerCase().includes(q) ||
+            c.suitableFor.some((s) => s.toLowerCase().includes(q))
+        ).map((c) => ({
+          id: c.id,
+          name: c.name,
+          feelsLike: c.feelsLike,
+          suitableFor: c.suitableFor,
+        }));
 
         const fabrics = FABRIC_CATALOG.filter(
           (f) =>
@@ -1231,6 +1513,7 @@ async function startServer() {
         const garments = GARMENT_TEMPLATES.filter((g) => {
           if (genderFilter === 'men' && g.gender !== 'men') return false;
           if (genderFilter === 'women' && g.gender !== 'women') return false;
+          if (genderFilter === 'kids' && g.gender !== 'kids') return false;
           if (!q) return true;
           return (
             g.name.toLowerCase().includes(q) ||
@@ -1259,7 +1542,7 @@ async function startServer() {
           styles: v.items,
         }));
 
-        return { fabrics, garments, visualGuides };
+        return { clothCategories, fabrics, garments, visualGuides };
       }
 
       if (name === 'set_language') {
@@ -1280,9 +1563,7 @@ async function startServer() {
         const allowed = [
           'cloth-vault',
           'tailoring-studio',
-          'measurement-vault',
           'appointments-desk',
-          'faqs',
           'bag',
         ] as const;
         const target = allowed.includes(args.target as (typeof allowed)[number])
@@ -1303,12 +1584,19 @@ async function startServer() {
       }
 
       if (name === 'customize_garment') {
-        const gender = args.gender === 'women' ? 'women' : 'men';
+        const gender = normalizeGender(args.gender);
         const garment = findGarment(gender, String(args.garmentIdOrName || ''));
         const fabQuery = String(args.fabricIdOrName || '').trim();
         const isClientOwn =
           fabQuery.toLowerCase().includes('own') || fabQuery.toLowerCase().includes('cmt');
         const matchedFab = !isClientOwn && fabQuery ? findFabric(fabQuery) : undefined;
+        const matchedCat =
+          !isClientOwn && fabQuery
+            ? STEP2_CLOTH_CATEGORIES.find((c) =>
+                c.name.toLowerCase().includes(fabQuery.toLowerCase()) ||
+                c.simpleTagline.toLowerCase().includes(fabQuery.toLowerCase())
+              )
+            : undefined;
 
         const styleSelections: Record<string, string> = {};
         const styleWish = String(args.styleSummary || '').trim();
@@ -1346,7 +1634,13 @@ async function startServer() {
           ok: true,
           garment: garment.name,
           gender: garment.gender,
-          fabric: matchedFab ? matchedFab.name : isClientOwn ? 'Client Own Cloth' : 'Default Sample',
+          fabric: matchedCat
+            ? matchedCat.name
+            : matchedFab
+              ? matchedFab.name
+              : isClientOwn
+                ? 'Client Own Cloth'
+                : 'Pure Cotton / Default Cloth Category',
           addedToBag: Boolean(args.addToBag),
         };
       }
@@ -1354,6 +1648,7 @@ async function startServer() {
       if (name === 'book_appointment') {
         const mode = args.mode === 'offline-centre' ? 'offline-centre' : 'online-home';
         const prefix = mode === 'online-home' ? 'HM' : 'CT';
+        const bookingGender = normalizeGender(args.gender);
         const booking: AppointmentBooking = {
           id: `appt-${Date.now()}`,
           bookingRef: `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -1362,16 +1657,19 @@ async function startServer() {
           phone: String(args.phone || '').trim(),
           email: String(args.email || '').trim(),
           address: mode === 'online-home' ? String(args.address || 'Lucknow address to confirm') : undefined,
+          locationCoords: mode === 'offline-centre' ? LUCKNOW_SHOP_COORDS : undefined,
           centreBranch: mode === 'offline-centre' ? CENTRE_ADDRESS : undefined,
           preferredDate: String(args.preferredDate || new Date().toISOString().split('T')[0]),
           timeSlot: String(args.timeSlot || TIME_SLOTS[1]),
-          gender: args.gender === 'women' ? 'women' : 'men',
+          gender: bookingGender,
           tailorPreference:
             args.tailorPreference === 'female-specialist' || args.tailorPreference === 'master-cutter'
               ? args.tailorPreference
-              : args.gender === 'women'
+              : bookingGender === 'women'
                 ? 'female-specialist'
-                : 'master-cutter',
+                : bookingGender === 'kids'
+                  ? 'any'
+                  : 'master-cutter',
           garmentsInterested: Array.isArray(args.garmentsInterested)
             ? args.garmentsInterested.map(String)
             : ['General Fitting'],
@@ -1388,6 +1686,7 @@ async function startServer() {
             `Mode: ${booking.mode === 'online-home' ? 'Online · Home Visit' : 'Offline · Shop Visit'}`,
             `Client: ${booking.clientName} (${booking.phone})`,
             `Email: ${booking.email || 'Not provided'}`,
+            `Wardrobe: ${genderDisplayLabel(booking.gender)}`,
             `Location: ${booking.mode === 'online-home' ? booking.address : booking.centreBranch}`,
             `Date & Slot: ${booking.preferredDate} · ${booking.timeSlot}`,
             `Garments: ${booking.garmentsInterested.join(', ')}`,
@@ -1416,7 +1715,7 @@ async function startServer() {
           return {
             ok: false,
             ownerLoginRequired: true,
-            message: `Saved Fit Blocks for Men & Women can only be created or viewed by the shop owner (${OWNER_EMAIL}). Please unlock the Owner Credential Manager first.`,
+            message: `Saved Fit Blocks for Men, Women & Kids can only be created or viewed by the shop owner (${OWNER_EMAIL}). Please unlock the Owner Credential Manager first.`,
           };
         }
         let parsedMeasures: Record<string, number> = {};
@@ -1429,7 +1728,7 @@ async function startServer() {
           id: `prof-${Date.now()}`,
           clientName: String(args.clientName || '').trim(),
           phone: String(args.phone || '').trim(),
-          gender: args.gender === 'women' ? 'women' : 'men',
+          gender: normalizeGender(args.gender),
           unit: args.unit === 'cm' ? 'cm' : 'in',
           source: 'self',
           fitPreference:
@@ -1454,9 +1753,9 @@ async function startServer() {
 
       if (name === 'submit_order_request') {
         const mode = args.mode === 'offline-centre' ? 'offline-centre' : 'online-home';
-        const gender = args.gender === 'women' ? 'women' : 'men';
+        const gender = normalizeGender(args.gender);
         const garmentName = String(args.garmentName || 'Custom Tailoring');
-        const fabricName = String(args.fabricName || 'Discuss swatch options during visit');
+        const fabricName = String(args.fabricName || 'Pure Cotton (Category)');
         const styleNotes = String(args.styleNotes || '');
 
         const order: OrderRecord = {
@@ -1467,13 +1766,19 @@ async function startServer() {
           phone: String(args.phone || '').trim(),
           email: String(args.email || '').trim(),
           address: String(args.address || CENTRE_ADDRESS).trim(),
+          locationCoords: mode === 'offline-centre' ? LUCKNOW_SHOP_COORDS : undefined,
           centreBranch: mode === 'offline-centre' ? CENTRE_ADDRESS : undefined,
           paymentMethod: mode === 'offline-centre' ? 'Confirm at Centre' : 'Confirm on Call / Email',
           items: [
             {
               id: `item-${Date.now()}`,
               kind: 'tailoring',
-              garmentId: gender === 'women' ? 'women-shirt' : 'men-shirt',
+              garmentId:
+                gender === 'women'
+                  ? 'women-shirt'
+                  : gender === 'kids'
+                    ? 'kids-shirt'
+                    : 'men-shirt',
               garmentName,
               gender,
               fabricSource: fabricName.toLowerCase().includes('own') ? 'client-own' : 'vault',
@@ -1500,7 +1805,7 @@ async function startServer() {
             `Email: ${order.email || 'Not provided'}`,
             `Mode: ${order.mode}`,
             `Location: ${order.address}`,
-            `Outfit: ${garmentName} (${gender})`,
+            `Outfit: ${garmentName} (${genderDisplayLabel(gender)})`,
             `Cloth: ${fabricName}`,
             `Style / Notes: ${styleNotes}`,
           ].join('\n'),
@@ -1570,26 +1875,26 @@ async function startServer() {
         },
       });
 
-      const systemInstruction = `You are the full-capability AI Assistant for Idrisian Bros, a bespoke cloth house and men's & women's tailoring studio at ${CENTRE_ADDRESS}.
+      const systemInstruction = `You are the full-capability AI Assistant for Idrisian Bros, a bespoke cloth house and men's, women's & kids' tailoring studio at ${CENTRE_ADDRESS}.
 Contact Email: ${ORDER_RECIPIENT_EMAIL} | Phone / WhatsApp: ${STORE_PHONE} (8853584405) | Hours: Mon-Sun 10:30 AM - 8:30 PM.
 Current User Context: Language=${context?.lang || 'en'}, ServiceMode=${context?.serviceMode || 'online-home'}, OwnerAuthenticated=${isOwner ? `YES (${OWNER_EMAIL})` : 'NO (Public Customer)'}, ItemsInBag=${context?.cartCount ?? 0} (${(context?.cartSummary || []).join('; ') || 'empty'}).
 
 You CAN actually perform all actions for the customer using your tools:
-1. Search cloths, fabrics, men's & women's outfits, and collar/cuff/lapel/pleat/ethnic style guides (search_cloth_catalog).
+1. Search cloth categories (Pure Cotton, Polyester & TR, Linen, Wool Suiting, Silk, Khadi, Velvet, Chino Twill), individual cloth samples, men's, women's & kids' outfits, and collar/cuff/lapel/pleat/ethnic style guides (search_cloth_catalog).
 2. Switch the entire website's language between English ("en"), Hindi ("hi"), Urdu ("ur"), and Arabic ("ar") (set_language).
 3. Switch between Home Visit ("online-home") and Shop Visit ("offline-centre") mode (set_service_mode).
 4. Scroll to any section or open the Request Bag (navigate_to_section).
 5. Add cloth samples into the Request Bag (add_cloth_sample_to_bag). Note: Cloth photos never show prices — everything is sample/custom-quote based.
-6. Configure any men's or women's outfit (shirt, pant, coat, blazer, 2-piece/3-piece suit, safari, sherwani, kurta pajama, palazzo, kurti, blouse, dress/lehenga) with collar/cuff/lapel/pleat/fabric/monogram/notes and either open it in the customizer or add it directly to the bag (customize_garment).
+6. Configure any men's, women's, or kids' outfit (Step 1 Outfit -> Step 2 Cloth Category -> Step 3 Styles, Drawing Pad & Photo Upload -> Step 4 Size & Map Location -> Step 5 Final Review & Send) with customize_garment. Remind users they can also draw their own sample sketch or upload a reference photo in Step 3, and drop a Google Maps pin for Home Visits!
 7. Book a Home Visit or Lucknow Shop Visit appointment directly into the database + send notification email (book_appointment) — ask briefly for missing required details (name, phone, date, time slot, and street address if home visit) before booking!
-8. Save measurement cards into the Measurement Vault (save_measurement_profile). Available measurement keys: ${Object.keys(MEASUREMENT_FIELDS).join(', ')}.
+8. Save measurement cards into the Measurement Vault (save_measurement_profile — Owner Only). Available measurement keys: ${Object.keys(MEASUREMENT_FIELDS).join(', ')}.
 9. Submit an immediate tailoring or sample order directly into the database + email ${ORDER_RECIPIENT_EMAIL} (submit_order_request).
-10. Look up existing orders, appointments, or saved size cards by name, phone, or reference code (lookup_store_records).
+10. Look up existing orders, appointments, or saved size cards by name, phone, or reference code (lookup_store_records — Owner Only).
 
 Rules:
 - Use simple, warm, clear everyday language anyone can understand. Reply in the same language the user writes in (or the newly selected language if they asked to switch language).
-- Never invent prices. Explain that Idrisian Bros shows cloth samples without photo prices and confirms quotes personally.
-- When a user asks you to do something (add cloth, switch language, open studio, design an outfit, look up a booking, book a visit), actually invoke the tool(s) rather than just explaining how to click buttons!
+- Never invent prices. Explain that Idrisian Bros shows cloth types & samples without photo prices and confirms quotes personally.
+- When a user asks you to do something (add cloth, switch language, open studio, design a men's/women's/kids' outfit, look up a booking, book a visit), actually invoke the tool(s) rather than just explaining how to click buttons!
 - Keep replies crisp, friendly, and helpful.`;
 
       const contents: Content[] = [];

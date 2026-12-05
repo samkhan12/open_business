@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Mail, Minus, Phone, Scissors, Trash2, Plus, X } from 'lucide-react';
 import { CENTRE_BRANCHES, STORE_CONTACT } from '../data/catalog';
 import { getTranslations } from '../i18n/translations';
-import type { CartItem, LanguageCode, OrderRecord, ServiceMode } from '../types/atelier';
+import type { CartItem, LanguageCode, LocationCoords, OrderRecord, ServiceMode } from '../types/atelier';
+import { buildGoogleMapsPinUrl, LocationMapPicker } from './LocationMapPicker';
 
 interface BagDrawerProps {
   lang: LanguageCode;
@@ -18,6 +19,7 @@ interface BagDrawerProps {
     phone: string;
     email: string;
     address: string;
+    locationCoords?: LocationCoords;
     centreBranch?: string;
     paymentMethod: 'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery';
     subtotal: number;
@@ -46,12 +48,18 @@ function formatCartItemLines(item: CartItem): string {
         ? `  * Visit: ${item.visitDate} (${item.visitSlot || ''}) @ ${item.visitAddress || item.centreBranch || STORE_CONTACT.address}`
         : '';
 
+  const genderText =
+    item.gender === 'women' ? 'Womenswear' : item.gender === 'kids' ? 'Kidswear' : 'Menswear';
+
   return [
-    `- Bespoke ${item.gender === 'women' ? 'Womenswear' : 'Menswear'}: ${item.garmentName}`,
-    `  * Cloth: ${item.fabricName} (${item.fabricMeters}m)`,
+    `- Bespoke ${genderText}: ${item.garmentName}`,
+    `  * Cloth Category / Choice: ${item.fabricName} (${item.fabricMeters}m)`,
     `  * Measurement Method: ${item.measurementMethod}`,
     styles,
     customStyles,
+    item.sketchDataUrl ? `  * Drawn Sample Sketch: Attached` : '',
+    item.referencePhotoDataUrl ? `  * Reference Photo: Attached (${item.referencePhotoName || 'photo'})` : '',
+    item.locationCoords ? `  * Location Pin: ${buildGoogleMapsPinUrl(item.locationCoords)}` : '',
     item.monogram ? `  * Monogram: ${item.monogram}` : '',
     item.tailoringNotes ? `  * Notes: ${item.tailoringNotes}` : '',
     measureSpecs,
@@ -76,6 +84,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
+  const [addressCoords, setAddressCoords] = useState<LocationCoords | undefined>(undefined);
   const [centreBranch, setCentreBranch] = useState(CENTRE_BRANCHES[0]);
   const [paymentMethod, setPaymentMethod] = useState<
     'Confirm at Centre' | 'Confirm on Call / Email' | 'Cash on Delivery'
@@ -99,7 +108,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       return;
     }
     if (checkoutMode === 'online-home' && !address.trim()) {
-      setErrorMsg('Please provide delivery / home-measurement street address.');
+      setErrorMsg('Please provide delivery / home-measurement street address or drop a map pin.');
       return;
     }
 
@@ -114,6 +123,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
           checkoutMode === 'offline-centre'
             ? `${centreBranch} (In-Centre Pickup & Fitting)`
             : address.trim(),
+        locationCoords: checkoutMode === 'online-home' ? addressCoords : undefined,
         centreBranch: checkoutMode === 'offline-centre' ? centreBranch : undefined,
         paymentMethod,
         subtotal: 0,
@@ -125,6 +135,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       setPhone('');
       setEmail('');
       setAddress('');
+      setAddressCoords(undefined);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to submit request.');
     } finally {
@@ -142,9 +153,12 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       `Email: ${order.email || 'Not provided'}`,
       `Mode: ${order.mode === 'online-home' ? 'Online · Home Measure / Delivery' : 'Offline · Centre Visit'}`,
       `Address / Branch: ${order.address}`,
+      order.locationCoords ? `Google Map Pin: ${buildGoogleMapsPinUrl(order.locationCoords)}` : '',
       `Confirmation Preference: ${order.paymentMethod}`,
       `\nRequested Samples & Customizations:\n${itemLines}`,
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
     return `mailto:${STORE_CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
@@ -163,11 +177,11 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       aria-modal="true"
       aria-label="Request Bag"
     >
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-[#E2E2DE] bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#E2E2DE] px-6 py-4">
+      <div className="flex h-full w-full max-w-lg flex-col border-l border-[#DCD6CC] bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#DCD6CC] px-6 py-4">
           <div>
-            <h2 className="font-display text-2xl font-semibold text-[#141517]">{t.bagTitle}</h2>
-            <p className="text-xs text-[#5C6066]">
+            <h2 className="font-display text-2xl font-semibold text-[#141916]">{t.bagTitle}</h2>
+            <p className="text-xs text-[#59605A]">
               <span className="font-mono-tabular">{items.length}</span>{' '}
               {items.length === 1 ? 'item' : 'items'} · Cloth samples &amp; custom outfits
             </p>
@@ -179,7 +193,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               onClose();
             }}
             aria-label="Close bag"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E2DE] text-[#141517] hover:bg-[#EFEFED]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCD6CC] text-[#141916] hover:bg-[#ECE8E2]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -187,14 +201,14 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {confirmedOrder ? (
-            <div className="rounded-xl border border-[#162C25]/20 bg-[#F7F7F5] p-6">
-              <div className="flex items-center gap-2.5 text-[#162C25]">
+            <div className="rounded-xl border border-[#1B271F]/20 bg-[#F5F3F0] p-6">
+              <div className="flex items-center gap-2.5 text-[#1B271F]">
                 <CheckCircle2 className="h-5 w-5" />
                 <span className="text-sm font-semibold">
                   Request {confirmedOrder.orderNumber} Logged — {confirmedOrder.status}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#4F5359]">
+              <p className="mt-2 text-xs leading-relaxed text-[#474D48]">
                 Thank you, {confirmedOrder.clientName}.{' '}
                 {confirmedOrder.emailDelivery?.sent
                   ? confirmedOrder.emailDelivery.note
@@ -202,20 +216,20 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                     `All style details & cloth samples are saved to the database for ${STORE_CONTACT.email}.`}
               </p>
 
-              <dl className="mt-4 space-y-2 border-t border-[#E2E2DE] pt-4 text-xs">
+              <dl className="mt-4 space-y-2 border-t border-[#DCD6CC] pt-4 text-xs">
                 <div className="flex justify-between">
-                  <dt className="text-[#5C6066]">Service Mode</dt>
-                  <dd className="font-medium text-[#141517]">
+                  <dt className="text-[#59605A]">Service Mode</dt>
+                  <dd className="font-medium text-[#141916]">
                     {confirmedOrder.mode === 'online-home' ? 'Online · Home Service' : 'Offline · Centre Visit'}
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#5C6066]">Confirmation</dt>
-                  <dd className="font-medium text-[#141517]">{confirmedOrder.paymentMethod}</dd>
+                  <dt className="text-[#59605A]">Confirmation</dt>
+                  <dd className="font-medium text-[#141916]">{confirmedOrder.paymentMethod}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#5C6066]">Items &amp; Styles</dt>
-                  <dd className="font-mono-tabular font-semibold text-[#141517]">
+                  <dt className="text-[#59605A]">Items &amp; Styles</dt>
+                  <dd className="font-mono-tabular font-semibold text-[#141916]">
                     {confirmedOrder.items.length} recorded
                   </dd>
                 </div>
@@ -224,7 +238,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               <div className="mt-5 flex flex-col gap-2">
                 <a
                   href={buildOrderEmailHref(confirmedOrder)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#162C25] bg-white px-4 py-2.5 text-xs font-semibold text-[#162C25] hover:bg-[#EFEFED]"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#1B271F] bg-white px-4 py-2.5 text-xs font-semibold text-[#1B271F] hover:bg-[#ECE8E2]"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   <span>Email Full Details to {STORE_CONTACT.email}</span>
@@ -233,7 +247,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   href={buildOrderWhatsAppHref(confirmedOrder)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#D4D4CE] bg-white px-4 py-2.5 text-xs font-semibold text-[#141517] hover:bg-[#EFEFED]"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#CEC7BA] bg-white px-4 py-2.5 text-xs font-semibold text-[#141916] hover:bg-[#ECE8E2]"
                 >
                   <Phone className="h-3.5 w-3.5" />
                   <span>Send via WhatsApp ({STORE_CONTACT.phone})</span>
@@ -244,7 +258,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                     setConfirmedOrder(null);
                     onClose();
                   }}
-                  className="w-full rounded-lg bg-[#162C25] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1E3B32]"
+                  className="w-full rounded-lg bg-[#1B271F] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#27392D]"
                 >
                   Return to Idrisian Bros
                 </button>
@@ -253,8 +267,8 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <Scissors className="h-8 w-8 text-[#9CA0A6]" />
-              <p className="mt-3 text-sm font-medium text-[#141517]">{t.bagEmptyTitle}</p>
-              <p className="mt-1 max-w-xs text-xs text-[#5C6066]">
+              <p className="mt-3 text-sm font-medium text-[#141916]">{t.bagEmptyTitle}</p>
+              <p className="mt-1 max-w-xs text-xs text-[#59605A]">
                 {t.bagEmptyDesc}
               </p>
             </div>
@@ -265,7 +279,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   const isMeter = item.unitLabel === 'meter sample';
                   const step = isMeter ? 0.5 : 1;
                   return (
-                    <div key={item.id} className="rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4">
+                    <div key={item.id} className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
                           <span
@@ -273,11 +287,11 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                             style={{ backgroundColor: item.swatchHex }}
                           />
                           <div>
-                            <p className="font-mono-tabular text-xs text-[#5C6066]">
+                            <p className="font-mono-tabular text-xs text-[#59605A]">
                               Sample {item.sampleCode} · {item.mill}
                             </p>
-                            <p className="text-sm font-semibold text-[#141517]">{item.fabricName}</p>
-                            <p className="mt-0.5 text-xs text-[#4F5359]">Unit: {item.unitLabel}</p>
+                            <p className="text-sm font-semibold text-[#141916]">{item.fabricName}</p>
+                            <p className="mt-0.5 text-xs text-[#474D48]">Unit: {item.unitLabel}</p>
                           </div>
                         </div>
                         <button
@@ -290,13 +304,13 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                         </button>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between border-t border-[#E2E2DE] pt-3">
-                        <div className="inline-flex items-center rounded-md border border-[#D4D4CE] bg-white">
+                      <div className="mt-3 flex items-center justify-between border-t border-[#DCD6CC] pt-3">
+                        <div className="inline-flex items-center rounded-md border border-[#CEC7BA] bg-white">
                           <button
                             type="button"
                             onClick={() => onUpdateClothQty(item.id, -step)}
                             aria-label="Decrease cloth quantity"
-                            className="flex h-7 w-7 items-center justify-center hover:bg-[#EFEFED]"
+                            className="flex h-7 w-7 items-center justify-center hover:bg-[#ECE8E2]"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -307,23 +321,23 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                             type="button"
                             onClick={() => onUpdateClothQty(item.id, step)}
                             aria-label="Increase cloth quantity"
-                            className="flex h-7 w-7 items-center justify-center hover:bg-[#EFEFED]"
+                            className="flex h-7 w-7 items-center justify-center hover:bg-[#ECE8E2]"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
-                        <span className="text-xs font-medium text-[#162C25]">Sample Selected</span>
+                        <span className="text-xs font-medium text-[#1B271F]">Sample Selected</span>
                       </div>
                     </div>
                   );
                 }
 
                 return (
-                  <div key={item.id} className="rounded-xl border border-[#E2E2DE] bg-[#F7F7F5] p-4">
+                  <div key={item.id} className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <p className="text-xs text-[#5C6066]">
-                          Bespoke {item.gender === 'men' ? 'Menswear' : 'Womenswear'} ·{' '}
+                        <p className="text-xs text-[#59605A]">
+                          Bespoke {item.gender === 'men' ? 'Menswear' : item.gender === 'women' ? 'Womenswear' : 'Kidswear'} ·{' '}
                           {item.measurementMethod === 'online-in-house'
                             ? 'Online Home Measure'
                             : item.measurementMethod === 'offline-centre'
@@ -332,20 +346,20 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                                 ? `Profile: ${item.measurementProfileName}`
                                 : 'Custom Dimensions'}
                         </p>
-                        <p className="text-sm font-semibold text-[#141517]">{item.garmentName}</p>
-                        <p className="text-xs text-[#4F5359]">
+                        <p className="text-sm font-semibold text-[#141916]">{item.garmentName}</p>
+                        <p className="text-xs text-[#474D48]">
                           Cloth: {item.fabricName}{' '}
                           {item.fabricSource === 'vault' ? `(${item.fabricMeters}m)` : '(Client Fabric · CMT)'}
                         </p>
 
-                        <div className="pt-1 text-xs text-[#4F5359] space-y-0.5">
+                        <div className="pt-1 text-xs text-[#474D48] space-y-0.5">
                           {Object.entries(item.styleSelections).map(([key, val]) => (
                             <p key={key}>
                               <span className="text-[#6B7075]">{key}:</span> {val}
                             </p>
                           ))}
                           {item.customStyleDetails?.map((d, idx) => (
-                            <p key={`${d.category}-${idx}`} className="text-[#162C25]">
+                            <p key={`${d.category}-${idx}`} className="text-[#1B271F]">
                               <strong>{d.category}:</strong> {d.value}
                             </p>
                           ))}
@@ -353,8 +367,27 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                           {item.tailoringNotes && <p>Notes: {item.tailoringNotes}</p>}
                         </div>
 
+                        {(item.sketchDataUrl || item.referencePhotoDataUrl) && (
+                          <div className="flex flex-wrap gap-2 pt-1.5">
+                            {item.sketchDataUrl && (
+                              <img
+                                src={item.sketchDataUrl}
+                                alt="Drawn sample sketch"
+                                className="h-12 w-16 rounded border border-[#CEC7BA] bg-white object-contain"
+                              />
+                            )}
+                            {item.referencePhotoDataUrl && (
+                              <img
+                                src={item.referencePhotoDataUrl}
+                                alt="Reference photo"
+                                className="h-12 w-16 rounded border border-[#CEC7BA] bg-white object-cover"
+                              />
+                            )}
+                          </div>
+                        )}
+
                         {item.visitDate && (
-                          <p className="pt-1 text-xs font-medium text-[#162C25]">
+                          <p className="pt-1 text-xs font-medium text-[#1B271F]">
                             Visit: {item.visitDate} ({item.visitSlot})
                           </p>
                         )}
@@ -373,17 +406,17 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               })}
 
               {/* Checkout / Submit Request Form */}
-              <form onSubmit={handleSubmit} className="mt-6 space-y-4 border-t border-[#E2E2DE] pt-5">
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4 border-t border-[#DCD6CC] pt-5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6066]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#59605A]">
                     Service Mode
                   </span>
-                  <div className="inline-flex rounded-lg border border-[#E2E2DE] bg-[#EFEFED] p-0.5">
+                  <div className="inline-flex rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-0.5">
                     <button
                       type="button"
                       onClick={() => setCheckoutMode('online-home')}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                        checkoutMode === 'online-home' ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
+                        checkoutMode === 'online-home' ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
                       }`}
                     >
                       Online · Home
@@ -392,7 +425,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                       type="button"
                       onClick={() => setCheckoutMode('offline-centre')}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                        checkoutMode === 'offline-centre' ? 'bg-white text-[#141517] shadow-xs' : 'text-[#5C6066]'
+                        checkoutMode === 'offline-centre' ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
                       }`}
                     >
                       Offline · Centre
@@ -402,31 +435,31 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[#4F5359]">Client Full Name</label>
+                    <label className="mb-1 block text-xs font-medium text-[#474D48]">Client Full Name</label>
                     <input
                       type="text"
                       required
                       value={clientName}
                       onChange={(e) => setClientName(e.target.value)}
                       placeholder="e.g. Rohan Verma"
-                      className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-sm focus:border-[#162C25] focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-sm focus:border-[#1B271F] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[#4F5359]">Phone Number</label>
+                    <label className="mb-1 block text-xs font-medium text-[#474D48]">Phone Number</label>
                     <input
                       type="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98..."
-                      className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-sm focus:border-[#162C25] focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-sm focus:border-[#1B271F] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#4F5359]">
+                  <label className="mb-1 block text-xs font-medium text-[#474D48]">
                     Email (Optional for copy &amp; updates)
                   </label>
                   <input
@@ -434,45 +467,48 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="client@example.com"
-                    className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-sm focus:border-[#162C25] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-sm focus:border-[#1B271F] focus:outline-none"
                   />
                 </div>
 
                 {checkoutMode === 'online-home' ? (
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-[#4F5359]">
-                      Delivery &amp; Home-Measure Address
-                    </label>
-                    <textarea
-                      rows={2}
-                      required
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Apartment, street, landmark, postal code"
-                      className="w-full rounded-lg border border-[#D4D4CE] bg-white px-3 py-2 text-sm focus:border-[#162C25] focus:outline-none"
-                    />
-                  </div>
+                  <LocationMapPicker
+                    mode="home-picker"
+                    addressValue={address}
+                    coordsValue={addressCoords}
+                    onLocationChange={(addr, coords) => {
+                      setAddress(addr);
+                      setAddressCoords(coords);
+                    }}
+                    label="Delivery & Home-Measure Address (with Map Pin)"
+                    placeholder="Search street, locality or tap map below..."
+                    compact
+                    required
+                  />
                 ) : (
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-[#4F5359]">
-                      Atelier Centre Branch
-                    </label>
-                    <select
-                      value={centreBranch}
-                      onChange={(e) => setCentreBranch(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#D4D4CE] bg-white px-3 text-sm focus:border-[#162C25] focus:outline-none"
-                    >
-                      {CENTRE_BRANCHES.map((branch) => (
-                        <option key={branch} value={branch}>
-                          {branch}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-[#474D48]">
+                        Atelier Centre Branch
+                      </label>
+                      <select
+                        value={centreBranch}
+                        onChange={(e) => setCentreBranch(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-sm focus:border-[#1B271F] focus:outline-none"
+                      >
+                        {CENTRE_BRANCHES.map((branch) => (
+                          <option key={branch} value={branch}>
+                            {branch}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <LocationMapPicker mode="shop-view" compact />
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-[#4F5359]">
+                  <label className="mb-1.5 block text-xs font-medium text-[#474D48]">
                     Consultation &amp; Settlement Preference
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -484,8 +520,8 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                           onClick={() => setPaymentMethod(method)}
                           className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition-colors ${
                             paymentMethod === method
-                              ? 'border-[#162C25] bg-[#162C25]/8 text-[#162C25]'
-                              : 'border-[#D4D4CE] bg-white text-[#4F5359]'
+                              ? 'border-[#1B271F] bg-[#1B271F]/8 text-[#1B271F]'
+                              : 'border-[#CEC7BA] bg-white text-[#474D48]'
                           }`}
                         >
                           {method}
@@ -504,7 +540,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-[#162C25] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E3B32] disabled:opacity-60"
+                  className="w-full rounded-lg bg-[#1B271F] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#27392D] disabled:opacity-60"
                 >
                   {submitting ? t.submittingBtn : `${t.submitBagBtn} (${STORE_CONTACT.email})`}
                 </button>
