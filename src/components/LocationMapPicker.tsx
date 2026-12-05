@@ -1,186 +1,214 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AdvancedMarker,
-  APIProvider,
-  InfoWindow,
-  Map as GoogleMap,
-  Pin,
-  useAdvancedMarkerRef,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { Crosshair, ExternalLink, MapPin, Navigation, Search } from 'lucide-react';
 import { LUCKNOW_SHOP_COORDS, STORE_CONTACT } from '../data/catalog';
 import type { LocationCoords } from '../types/atelier';
 
-export const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+/*
+ * Free location stack (no API key, no billing):
+ *  - Map tiles ........ OpenStreetMap  (Leaflet)
+ *  - Address search ... Photon by Komoot (OpenStreetMap data)
+ *  - Pin -> address ... Nominatim (OpenStreetMap)
+ * Please keep the "© OpenStreetMap contributors" attribution on the map.
+ */
 
+// Kept so existing imports (App.tsx) keep working. A plain link to Google Maps is free.
 export function buildGoogleMapsPinUrl(coords: LocationCoords): string {
   return `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
 }
 
-function dispatchQuotaWarningIfNeeded(errOrStatus: unknown) {
-  const msg = String(errOrStatus || '').toLowerCase();
-  if (
-    msg.includes('overquota') ||
-    msg.includes('quota') ||
-    msg.includes('resource_exhausted') ||
-    msg.includes('429')
-  ) {
-    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-  }
+// No provider is needed any more; kept as a pass-through for App.tsx.
+export const MapsRootProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => <>{children}</>;
+
+// ---------------------------------------------------------------- map ----
+
+interface PinSpec {
+  position: LocationCoords;
+  color: string;
+  title?: string;
+  popup?: string;
+  draggable?: boolean;
+  scale?: number;
+  onDragEnd?: (coords: LocationCoords) => void;
 }
 
-function serializeLatLngVal(
-  pt: google.maps.LatLng | google.maps.LatLngLiteral | null | undefined
-): string {
-  if (!pt) return '';
-  const lat = typeof pt.lat === 'function' ? pt.lat() : pt.lat;
-  const lng = typeof pt.lng === 'function' ? pt.lng() : pt.lng;
-  return `${lat},${lng}`;
-}
+const round = (n: number) => Number(n.toFixed(6));
 
-function serializeAutocompleteOptions(
-  opts: Partial<google.maps.places.AutocompleteRequest>
-): string {
-  let biasKey = '';
-  const b = opts.locationBias;
-  if (b && typeof b === 'object' && 'center' in b && b.center) {
-    biasKey = `c:${serializeLatLngVal(b.center)}:${b.radius}`;
-  } else if (typeof b === 'string') {
-    biasKey = b;
-  }
-  return [
-    opts.language ?? '',
-    opts.region ?? '',
-    opts.includedRegionCodes?.join(',') ?? '',
-    biasKey,
-  ].join('|');
-}
-
-function useAutocompleteSuggestions(
-  inputString: string,
-  requestOptions: Partial<google.maps.places.AutocompleteRequest> = {}
-) {
-  const placesLib = useMapsLibrary('places');
-
-  const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
-  const lastFetchedKeyRef = useRef<string | null>(null);
-  const requestOptionsRef = useRef(requestOptions);
-
-  useEffect(() => {
-    requestOptionsRef.current = requestOptions;
+const pinIcon = (color: string, scale = 1) =>
+  L.divIcon({
+    className: '',
+    iconSize: [28 * scale, 38 * scale],
+    iconAnchor: [14 * scale, 38 * scale],
+    popupAnchor: [0, -34 * scale],
+    html: `<svg width="${28 * scale}" height="${38 * scale}" viewBox="0 0 24 33" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 21 12 21s12-12 12-21C24 5.4 18.6 0 12 0z" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="12" cy="12" r="4.5" fill="#ffffff"/></svg>`,
   });
 
-  const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-
-  const trimmed = inputString.trim();
-  const optionsKey = serializeAutocompleteOptions(requestOptions);
+const OsmMap: React.FC<{
+  center: LocationCoords;
+  zoom: number;
+  pins: PinSpec[];
+  onMapClick?: (coords: LocationCoords) => void;
+  className: string;
+}> = ({ center, zoom, pins, onMapClick, className }) => {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const clickRef = useRef(onMapClick);
+  const pinsRef = useRef(pins);
+  const firstCenter = useRef(true);
+  clickRef.current = onMapClick;
+  pinsRef.current = pins;
 
   useEffect(() => {
-    if (!placesLib) return;
+    if (!hostRef.current) return;
+    const map = L.map(hostRef.current, { center: [center.lat, center.lng], zoom, scrollWheelZoom: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    layerRef.current = L.layerGroup().addTo(map);
+    map.on('click', (e: L.LeafletMouseEvent) =>
+      clickRef.current?.({ lat: round(e.latlng.lat), lng: round(e.latlng.lng) })
+    );
+    mapRef.current = map;
+    const t = window.setTimeout(() => map.invalidateSize(), 50);
+    return () => {
+      window.clearTimeout(t);
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    if (trimmed.length < 3) {
-      lastFetchedKeyRef.current = null;
-      setSuggestions((prev) => (prev.length > 0 ? [] : prev));
-      setError(null);
-      setIsLoading(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (firstCenter.current) {
+      firstCenter.current = false;
       return;
     }
+    map.setView([center.lat, center.lng], Math.max(map.getZoom(), 15));
+  }, [center.lat, center.lng]);
 
-    const requestKey = `${trimmed}::${optionsKey}::${retryCount}`;
-    if (lastFetchedKeyRef.current === requestKey) return;
-
-    let cancelled = false;
-    let completed = false;
-
-    const timerId = window.setTimeout(() => {
-      if (cancelled) return;
-      lastFetchedKeyRef.current = requestKey;
-
-      const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
-      if (!sessionTokenRef.current) {
-        sessionTokenRef.current = new AutocompleteSessionToken();
-      }
-
-      const request: google.maps.places.AutocompleteRequest = {
-        ...requestOptionsRef.current,
-        input: trimmed,
-        sessionToken: sessionTokenRef.current,
-      };
-
-      setIsLoading(true);
-      setError(null);
-
-      AutocompleteSuggestion.fetchAutocompleteSuggestions(request)
-        .then((res) => {
-          if (cancelled) return;
-          completed = true;
-          setSuggestions(res.suggestions);
-          setIsLoading(false);
-        })
-        .catch((err: unknown) => {
-          if (cancelled) return;
-          completed = true;
-          setSuggestions([]);
-          setIsLoading(false);
-          const e = err instanceof Error ? err : new Error(String(err));
-          setError(e);
-          dispatchQuotaWarningIfNeeded(e.message);
+  const pinsKey = JSON.stringify(
+    pins.map((p) => [p.position, p.color, p.title, p.popup, p.draggable, p.scale])
+  );
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    pinsRef.current.forEach((spec, i) => {
+      const marker = L.marker([spec.position.lat, spec.position.lng], {
+        icon: pinIcon(spec.color, spec.scale),
+        title: spec.title,
+        draggable: !!spec.draggable,
+      });
+      if (spec.popup) marker.bindPopup(spec.popup);
+      if (spec.draggable) {
+        marker.on('dragend', () => {
+          const ll = marker.getLatLng();
+          pinsRef.current[i]?.onDragEnd?.({ lat: round(ll.lat), lng: round(ll.lng) });
         });
-    }, 280);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timerId);
-      if (!completed) {
-        if (lastFetchedKeyRef.current === requestKey) {
-          lastFetchedKeyRef.current = null;
-        }
-        setIsLoading(false);
       }
-    };
-  }, [placesLib, trimmed, optionsKey, retryCount]);
+      marker.addTo(layer);
+    });
+  }, [pinsKey]);
 
-  const retry = useCallback(() => {
-    lastFetchedKeyRef.current = null;
-    setError(null);
-    setRetryCount((c) => c + 1);
-  }, []);
+  return <div ref={hostRef} className={className} style={{ zIndex: 0 }} />;
+};
 
-  const resetSession = useCallback(() => {
-    sessionTokenRef.current = null;
-    lastFetchedKeyRef.current = null;
-    setError(null);
-    setSuggestions([]);
-    setIsLoading(false);
-  }, []);
+// ------------------------------------------------------ free geocoding ----
 
-  return { suggestions, isLoading, error, retry, resetSession };
+interface PlaceSuggestion {
+  label: string;
+  coords: LocationCoords;
 }
 
-export const MapsRootProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  if (!GOOGLE_MAPS_API_KEY) {
-    return <>{children}</>;
-  }
-  return (
-    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={['places', 'marker']}>
-      {children}
-    </APIProvider>
-  );
-};
+// Rough bounding box of India: minLon,minLat,maxLon,maxLat
+const INDIA_BBOX = '68,6,98,36.5';
 
-const MapCameraSync: React.FC<{ target: LocationCoords }> = ({ target }) => {
-  const map = useMap();
+async function searchPlaces(query: string, signal: AbortSignal): Promise<PlaceSuggestion[]> {
+  const url =
+    `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6&lang=en` +
+    `&lat=${LUCKNOW_SHOP_COORDS.lat}&lon=${LUCKNOW_SHOP_COORDS.lng}&bbox=${INDIA_BBOX}`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`search ${res.status}`);
+  const data = (await res.json()) as {
+    features?: Array<{
+      geometry?: { coordinates?: [number, number] };
+      properties?: Record<string, string | undefined>;
+    }>;
+  };
+  const out: PlaceSuggestion[] = [];
+  for (const f of data.features || []) {
+    const c = f.geometry?.coordinates;
+    const p = f.properties || {};
+    if (!c) continue;
+    const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+    const parts = [p.name, street, p.district || p.locality, p.city, p.state, p.postcode].filter(
+      (v, i, arr): v is string => !!v && arr.indexOf(v) === i
+    );
+    if (!parts.length) continue;
+    out.push({ label: parts.join(', '), coords: { lat: round(c[1]), lng: round(c[0]) } });
+  }
+  return out;
+}
+
+async function reverseGeocode(coords: LocationCoords): Promise<string> {
+  const url =
+    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=en` +
+    `&lat=${coords.lat}&lon=${coords.lng}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`reverse ${res.status}`);
+  const data = (await res.json()) as { display_name?: string };
+  return data.display_name || '';
+}
+
+function useAddressSearch(query: string) {
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const trimmed = query.trim();
+
   useEffect(() => {
-    if (!map) return;
-    map.panTo(target);
-  }, [map, target.lat, target.lng]);
-  return null;
-};
+    if (trimmed.length < 3) {
+      setSuggestions([]);
+      setIsLoading(false);
+      setError(false);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsLoading(true);
+      setError(false);
+      try {
+        setSuggestions(await searchPlaces(trimmed, controller.signal));
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') {
+          setSuggestions([]);
+          setError(true);
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }, 450);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [trimmed, retryCount]);
+
+  const retry = useCallback(() => setRetryCount((c) => c + 1), []);
+  const clear = useCallback(() => setSuggestions([]), []);
+  return { suggestions, isLoading, error, retry, clear };
+}
+
+// ---------------------------------------------------------- component ----
 
 interface LocationMapPickerProps {
   mode: 'home-picker' | 'shop-view';
@@ -203,122 +231,76 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
   compact = false,
   required = false,
 }) => {
-  const placesLib = useMapsLibrary('places');
   const [searchText, setSearchText] = useState(addressValue);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [resolvingPin, setResolvingPin] = useState(false);
   const [geoStatus, setGeoStatus] = useState('');
-  const [mapCenter, setMapCenter] = useState<LocationCoords>(
-    coordsValue || LUCKNOW_SHOP_COORDS
-  );
-  const [shopInfoOpen, setShopInfoOpen] = useState(mode === 'shop-view');
-  const [shopMarkerRef, shopMarker] = useAdvancedMarkerRef();
+  const [mapCenter, setMapCenter] = useState<LocationCoords>(coordsValue || LUCKNOW_SHOP_COORDS);
 
-  // Keep local searchText synced when parent resets or populates address
   useEffect(() => {
     setSearchText(addressValue);
   }, [addressValue]);
 
   useEffect(() => {
-    if (coordsValue) {
-      setMapCenter(coordsValue);
-    }
+    if (coordsValue) setMapCenter(coordsValue);
   }, [coordsValue]);
 
-  const autocompleteOptions = useMemo<Partial<google.maps.places.AutocompleteRequest>>(
-    () => ({
-      includedRegionCodes: ['in'],
-      locationBias: {
-        center: LUCKNOW_SHOP_COORDS,
-        radius: 35000,
-      },
-    }),
-    []
+  const { suggestions, isLoading, error, retry, clear } = useAddressSearch(
+    mode === 'home-picker' && showSuggestions ? searchText : ''
   );
 
-  const { suggestions, isLoading, error, retry, resetSession } = useAutocompleteSuggestions(
-    mode === 'home-picker' && showSuggestions ? searchText : '',
-    autocompleteOptions
-  );
-
-  const reverseGeocodeCoords = useCallback(
+  const pinLocation = useCallback(
     async (coords: LocationCoords) => {
       setResolvingPin(true);
       setGeoStatus('');
+      setMapCenter(coords);
+      let resolved = '';
       try {
-        const res = await fetch('/api/maps/reverse-geocode', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(coords),
-        });
-        if (res.status === 429) {
-          dispatchQuotaWarningIfNeeded('429');
-        }
-        const data = (await res.json()) as { formattedAddress?: string; error?: string };
-        const resolved = data.formattedAddress || 'Pinned Home Visit Location (Lucknow)';
-        setSearchText(resolved);
-        onLocationChange?.(resolved, coords);
+        resolved = await reverseGeocode(coords);
       } catch {
-        const fallback = `Pinned Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`;
-        setSearchText(fallback);
-        onLocationChange?.(fallback, coords);
-      } finally {
-        setResolvingPin(false);
+        /* fall back to coordinates below */
       }
+      if (!resolved) {
+        resolved = `Pinned Location (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})`;
+        setGeoStatus('Could not look up the street address for this pin. You can type it in the box above.');
+      }
+      setSearchText(resolved);
+      onLocationChange?.(resolved, coords);
+      setResolvingPin(false);
     },
     [onLocationChange]
   );
 
-  const handleSelectSuggestion = async (suggestion: google.maps.places.AutocompleteSuggestion) => {
-    if (!placesLib || !suggestion.placePrediction) return;
-    const place = suggestion.placePrediction.toPlace();
-    try {
-      await place.fetchFields({
-        fields: ['formattedAddress', 'location', 'viewport', 'displayName'],
-      });
-      const chosenAddress =
-        place.formattedAddress ||
-        place.displayName ||
-        suggestion.placePrediction.text.text;
-      const loc = place.location;
-      const coords = loc ? { lat: loc.lat(), lng: loc.lng() } : coordsValue;
-      setShowSuggestions(false);
-      setSearchText(chosenAddress);
-      if (coords) {
-        setMapCenter(coords);
-      }
-      onLocationChange?.(chosenAddress, coords);
-      resetSession();
-    } catch (err) {
-      dispatchQuotaWarningIfNeeded(err);
-    }
+  const handleSelectSuggestion = (s: PlaceSuggestion) => {
+    setShowSuggestions(false);
+    clear();
+    setSearchText(s.label);
+    setMapCenter(s.coords);
+    onLocationChange?.(s.label, s.coords);
   };
 
   const handleUseMyGps = () => {
     setGeoStatus('');
     if (!navigator.geolocation) {
-      setGeoStatus('Location permission is not supported in this browser.');
+      setGeoStatus('Location is not supported in this browser.');
       return;
     }
     setResolvingPin(true);
+    setShowSuggestions(false);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const coords = {
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-        };
-        setMapCenter(coords);
-        void reverseGeocodeCoords(coords);
+        void pinLocation({ lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) });
       },
       () => {
         setResolvingPin(false);
-        setGeoStatus('Could not read GPS location. Tap anywhere on the map or search your address above.');
+        setGeoStatus('Could not read your location. Allow location access, or tap the map / search your address.');
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
   const mapHeightClass = compact ? 'h-[190px]' : 'h-[245px]';
+  const mapBox = `${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#DCD6CC]`;
 
   if (mode === 'shop-view') {
     return (
@@ -338,54 +320,19 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
             <ExternalLink className="h-3 w-3" />
           </a>
         </div>
-
-        {GOOGLE_MAPS_API_KEY ? (
-          <div className={`${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#DCD6CC]`}>
-            <GoogleMap
-              mapId="DEMO_MAP_ID"
-              defaultCenter={LUCKNOW_SHOP_COORDS}
-              defaultZoom={16}
-              gestureHandling="greedy"
-              internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-            >
-              <AdvancedMarker
-                ref={shopMarkerRef}
-                position={LUCKNOW_SHOP_COORDS}
-                title={STORE_CONTACT.name}
-                onClick={() => setShopInfoOpen((v) => !v)}
-              >
-                <Pin background="#1B271F" borderColor="#111914" glyphColor="#FFFFFF" />
-              </AdvancedMarker>
-              {shopInfoOpen && shopMarker && (
-                <InfoWindow
-                  anchor={shopMarker}
-                  maxWidth={240}
-                  onCloseClick={() => setShopInfoOpen(false)}
-                >
-                  <div className="text-xs text-[#141916]">
-                    <p className="font-semibold">Idrisian Bros</p>
-                    <p className="mt-0.5 text-[11px] text-[#474D48]">
-                      Dandaiya Bazaar, Sharma Market, Lucknow 226021
-                    </p>
-                    <a
-                      href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#1B271F] hover:underline"
-                    >
-                      <span>Visit our shop Lucknow</span>
-                      <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
-                  </div>
-                </InfoWindow>
-              )}
-            </GoogleMap>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-[#DCD6CC] bg-[#F5F3F0] p-3 text-xs text-[#474D48]">
-            {STORE_CONTACT.address}
-          </div>
-        )}
+        <OsmMap
+          className={mapBox}
+          center={LUCKNOW_SHOP_COORDS}
+          zoom={16}
+          pins={[
+            {
+              position: LUCKNOW_SHOP_COORDS,
+              color: '#1B271F',
+              title: STORE_CONTACT.name,
+              popup: '<b>Idrisian Bros</b><br/>Dandaiya Bazaar, Sharma Market, Lucknow 226021',
+            },
+          ]}
+        />
       </div>
     );
   }
@@ -401,11 +348,10 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
           className="inline-flex items-center gap-1 rounded-md border border-[#1B271F]/30 bg-[#F5F3F0] px-2.5 py-1 text-[11px] font-semibold text-[#1B271F] hover:bg-[#ECE8E2] disabled:opacity-60"
         >
           <Crosshair className="h-3 w-3" />
-          <span>{resolvingPin ? 'Pinning...' : 'Use My GPS Location'}</span>
+          <span>{resolvingPin ? 'Finding address...' : 'Use My Current Location'}</span>
         </button>
       </div>
 
-      {/* Autocomplete Search Input */}
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7075]" />
         <input
@@ -426,26 +372,20 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         {showSuggestions && suggestions.length > 0 && (
           <ul
             role="listbox"
-            className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-[#CEC7BA] bg-white py-1 shadow-lg"
+            className="absolute z-[1000] mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-[#CEC7BA] bg-white py-1 shadow-lg"
           >
-            {suggestions.map((s) => {
-              const pred = s.placePrediction;
-              if (!pred) return null;
-              return (
-                <li key={pred.placeId || pred.text.text}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleSelectSuggestion(s);
-                    }}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs text-[#141916] hover:bg-[#F5F3F0]"
-                  >
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1B271F]" />
-                    <span>{pred.text.text}</span>
-                  </button>
-                </li>
-              );
-            })}
+            {suggestions.map((s) => (
+              <li key={`${s.label}-${s.coords.lat}-${s.coords.lng}`}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSuggestion(s)}
+                  className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs text-[#141916] hover:bg-[#F5F3F0]"
+                >
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1B271F]" />
+                  <span>{s.label}</span>
+                </button>
+              </li>
+            ))}
           </ul>
         )}
       </div>
@@ -459,81 +399,56 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         </div>
       )}
 
-      {isLoading && (
-        <p className="text-[11px] text-[#59605A]">Searching Lucknow &amp; nearby addresses...</p>
-      )}
+      {isLoading && <p className="text-[11px] text-[#59605A]">Searching addresses...</p>}
 
-      {GOOGLE_MAPS_API_KEY && (
-        <div className="space-y-1.5">
-          <div className={`${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#DCD6CC]`}>
-            <GoogleMap
-              mapId="DEMO_MAP_ID"
-              defaultCenter={LUCKNOW_SHOP_COORDS}
-              defaultZoom={13}
-              gestureHandling="greedy"
-              internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-              onClick={(e) => {
-                const ll = e.detail.latLng;
-                if (!ll) return;
-                const picked = {
-                  lat: Number(ll.lat.toFixed(6)),
-                  lng: Number(ll.lng.toFixed(6)),
-                };
-                setMapCenter(picked);
-                setShowSuggestions(false);
-                void reverseGeocodeCoords(picked);
-              }}
+      <div className="space-y-1.5">
+        <OsmMap
+          className={mapBox}
+          center={mapCenter}
+          zoom={13}
+          onMapClick={(picked) => {
+            setShowSuggestions(false);
+            void pinLocation(picked);
+          }}
+          pins={[
+            {
+              position: LUCKNOW_SHOP_COORDS,
+              color: '#474D48',
+              title: 'Idrisian Bros Shop (Dandaiya Bazaar)',
+              popup: '<b>Idrisian Bros Shop</b><br/>Dandaiya Bazaar, Lucknow',
+              scale: 0.85,
+            },
+            ...(coordsValue
+              ? [
+                  {
+                    position: coordsValue,
+                    color: '#1B271F',
+                    title: 'Your pin (drag to adjust)',
+                    draggable: true,
+                    scale: 1.15,
+                    onDragEnd: (moved: LocationCoords) => void pinLocation(moved),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#59605A]">
+          <span>
+            <Navigation className="mr-1 inline h-3 w-3 text-[#1B271F]" />
+            Tap anywhere on the map (or drag the green pin) to mark your exact doorstep.
+          </span>
+          {coordsValue && (
+            <a
+              href={buildGoogleMapsPinUrl(coordsValue)}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#1B271F] hover:underline"
             >
-              <MapCameraSync target={mapCenter} />
-
-              {/* Showroom Pin */}
-              <AdvancedMarker
-                position={LUCKNOW_SHOP_COORDS}
-                title="Idrisian Bros Shop (Dandaiya Bazaar)"
-              >
-                <Pin background="#474D48" borderColor="#141916" glyphColor="#FFFFFF" scale={0.85} />
-              </AdvancedMarker>
-
-              {/* Customer Selected Pin */}
-              {coordsValue && (
-                <AdvancedMarker
-                  position={coordsValue}
-                  draggable
-                  title="Your Home Visit Pin (drag to adjust)"
-                  onDragEnd={(e) => {
-                    const ll = e.latLng;
-                    if (!ll) return;
-                    const moved = {
-                      lat: Number(ll.lat().toFixed(6)),
-                      lng: Number(ll.lng().toFixed(6)),
-                    };
-                    setMapCenter(moved);
-                    void reverseGeocodeCoords(moved);
-                  }}
-                >
-                  <Pin background="#1B271F" borderColor="#111914" glyphColor="#FFFFFF" scale={1.15} />
-                </AdvancedMarker>
-              )}
-            </GoogleMap>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#59605A]">
-            <span>
-              <Navigation className="mr-1 inline h-3 w-3 text-[#1B271F]" />
-              Tap anywhere on the map (or drag the green pin) to mark your exact doorstep.
-            </span>
-            {coordsValue && (
-              <a
-                href={buildGoogleMapsPinUrl(coordsValue)}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-[#1B271F] hover:underline"
-              >
-                Open pinned location in Google Maps
-              </a>
-            )}
-          </div>
+              Open pinned location in Google Maps
+            </a>
+          )}
         </div>
-      )}
+      </div>
 
       {geoStatus && <p className="text-[11px] text-amber-700">{geoStatus}</p>}
     </div>
