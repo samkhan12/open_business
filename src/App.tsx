@@ -642,7 +642,7 @@ export function App() {
 
       <main id="top">
         {/* Hero Top Section with Full Uncropped Showroom Motion & Deep Forest Contrast */}
-        <section className="relative overflow-hidden border-b border-[#C5A572]/25 bg-[#111914]">
+        <section className="relative overflow-hidden bg-[#111914]">
           <img
             src="/assets/aistudio/bgimage_6aae7081.png"
             alt="Idrisian Bros bespoke tailoring showroom with tailored suits and suiting cloth shelves"
@@ -655,6 +655,11 @@ export function App() {
           <div
             aria-hidden="true"
             className="animate-atelier-sheen pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,rgba(197,165,114,0.16),transparent_60%)]"
+          />
+          {/* fades the bottom of the hero into the story banner so there is no visible edge */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-b from-transparent to-[#111914]"
           />
 
           <div className="relative z-10 mx-auto max-w-[1280px] px-6 py-10 lg:px-8 lg:py-12">
