@@ -1,0 +1,28 @@
+device: sdk_gphone64_x86_64 / Android 14 (API 34)
+apk size: 3934195
+--- install
+Performing Streamed Install
+Success
+--- packages with chrome/browser
+package:com.google.android.overlay.googlewebview
+package:com.google.android.webview
+package:com.android.chrome
+  bash arg: -p
+  bash arg: com.idrisianbros.app
+  bash arg: -c
+  bash arg: android.intent.category.LAUNCHER
+  bash arg: 1
+args: [-p, com.idrisianbros.app, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "com.idrisianbros.app"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="com.idrisianbros.app"
+data="android.intent.category.LAUNCHER"
+Events injected: 1
+## Network stats: elapsed time=41ms (0ms mobile, 0ms wifi, 41ms not connected)
+--- pid after launch (empty means the app is not running)
+2867
+--- top activity
+    topResumedActivity=ActivityRecord{523741d u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t9}
