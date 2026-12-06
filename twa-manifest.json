@@ -24,7 +24,7 @@
     "alias": "idrisian"
   },
   "fallbackType": "customtabs",
-  "enableSiteSettingsShortcut": false,
+  "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://my.idrisian-brothers.workers.dev/",
