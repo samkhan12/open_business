@@ -28,7 +28,7 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://my.idrisian-brothers.workers.dev/",
-  "minSdkVersion": 21,
+  "minSdkVersion": 24,
   "shortcuts": [],
   "features": {},
   "additionalTrustedOrigins": [],

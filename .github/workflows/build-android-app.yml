@@ -63,11 +63,16 @@ jobs:
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
           npm install -g @bubblewrap/cli
+          # Bubblewrap needs an SDK folder that contains bin/sdkmanager directly, so set one up.
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK" /tmp/cmdtools
+          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+          cp -r /tmp/cmdtools/cmdline-tools/. "$SDK/"
+          (yes || true) | "$SDK/bin/sdkmanager" --licenses --sdk_root="$SDK" > /dev/null || true
           mkdir -p "$HOME/.bubblewrap"
-          cat > "$HOME/.bubblewrap/config.json" <<EOF
-          {"jdkPath": "$JAVA_HOME", "androidSdkPath": "$ANDROID_HOME"}
-          EOF
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          printf '{"jdkPath": "%s", "androidSdkPath": "%s"}' "$JAVA_HOME" "$SDK" > "$HOME/.bubblewrap/config.json"
+          cat "$HOME/.bubblewrap/config.json"
 
       - name: Build APK
         env:
