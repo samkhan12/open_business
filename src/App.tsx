@@ -852,7 +852,7 @@ export function App() {
           {/* About Us: short history, link to the full story page, and social icons */}
           <div
             id="about-us"
-            className="mb-10 flex flex-col gap-8 border-b border-white/15 pb-8 text-left md:flex-row md:items-start md:justify-between"
+            className="mb-10 flex flex-col gap-5 border-b border-white/15 pb-8 text-left md:flex-row md:items-center md:gap-10"
           >
             <a
               href="/about-history.html"
@@ -861,8 +861,38 @@ export function App() {
               About Us <span aria-hidden="true">&rarr;</span>
             </a>
 
+            <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-[#C5A572]">
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('men')}
+                className="nav-link-editorial hover:opacity-80"
+              >
+                {t.navMen}
+              </a>
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('women')}
+                className="nav-link-editorial hover:opacity-80"
+              >
+                {t.navWomen}
+              </a>
+              <a
+                href="#cloth-category-gallery"
+                onClick={() => handleBrowseAudience('kids')}
+                className="nav-link-editorial hover:opacity-80"
+              >
+                {t.navKids}
+              </a>
+              <a href="#tailoring-studio" className="nav-link-editorial hover:opacity-80">
+                {t.navTailoring}
+              </a>
+              <a href="#appointments-desk" className="nav-link-editorial hover:opacity-80">
+                {t.navVisit}
+              </a>
+            </nav>
+
             {/* Social icons on the right side of the footer */}
-            <div className="md:ml-auto md:pt-8">
+            <div className="md:ml-auto">
               <SocialIcons />
             </div>
           </div>
@@ -898,36 +928,6 @@ export function App() {
                   khansamuel678@gmail.com
                 </a>
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-6 text-[#F5F3F0]/85">
-              <a
-                href="#cloth-category-gallery"
-                onClick={() => handleBrowseAudience('men')}
-                className="nav-link-editorial hover:text-white"
-              >
-                {t.navMen}
-              </a>
-              <a
-                href="#cloth-category-gallery"
-                onClick={() => handleBrowseAudience('women')}
-                className="nav-link-editorial hover:text-white"
-              >
-                {t.navWomen}
-              </a>
-              <a
-                href="#cloth-category-gallery"
-                onClick={() => handleBrowseAudience('kids')}
-                className="nav-link-editorial hover:text-white"
-              >
-                {t.navKids}
-              </a>
-              <a href="#tailoring-studio" className="nav-link-editorial hover:text-white">
-                {t.navTailoring}
-              </a>
-              <a href="#appointments-desk" className="nav-link-editorial hover:text-white">
-                {t.navVisit}
-              </a>
             </div>
           </div>
 
