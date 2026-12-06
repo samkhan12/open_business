@@ -8,7 +8,6 @@ import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
 import { ImambaraBanner } from './components/ImambaraBanner';
-import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
 import { getLanguageMeta, getTranslations, SUPPORTED_LANGUAGES } from './i18n/translations';
@@ -641,8 +640,11 @@ export function App() {
       </header>
 
       <main id="top">
+        {/* Imambara animation: first thing under the header, followed by the showroom image and form */}
+        <ImambaraBanner />
+
         {/* Hero Top Section with Full Uncropped Showroom Motion & Deep Forest Contrast */}
-        <section className="relative overflow-hidden bg-[#111914]">
+        <section className="relative overflow-hidden border-b border-[#C5A572]/25 bg-[#111914]">
           <img
             src="/assets/aistudio/bgimage_6aae7081.png"
             alt="Idrisian Bros bespoke tailoring showroom with tailored suits and suiting cloth shelves"
@@ -656,15 +658,13 @@ export function App() {
             aria-hidden="true"
             className="animate-atelier-sheen pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,rgba(197,165,114,0.16),transparent_60%)]"
           />
-          {/* fades the bottom of the hero into the story banner so there is no visible edge */}
+          {/* fades the top of the hero out of the Imambara section above so there is no visible edge */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-b from-transparent to-[#111914]"
+            className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-24 bg-gradient-to-b from-[#111914] to-transparent"
           />
 
           <div className="relative z-10 mx-auto max-w-[1280px] px-6 py-10 lg:px-8 lg:py-12">
-            {/* Typing tagline over the background image: top right on desktop, above the card on small screens */}
-            <TypingTagline className="mb-5 lg:pointer-events-none lg:absolute lg:right-8 lg:top-10 lg:z-20 lg:mb-0" />
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Frosted Savile Forest Glass Copy, Language Switcher & Service Mode Control */}
               <div className="animate-hero-reveal flex flex-col justify-between rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/62 p-6 text-[#F5F3F0] shadow-2xl backdrop-blur-[4px] sm:p-8 lg:col-span-6">
@@ -793,9 +793,6 @@ export function App() {
             </div>
           </div>
         </section>
-
-        {/* Imambara artwork, directly above the 01. Design & Custom Stitching Studio section */}
-        <ImambaraBanner />
 
         {/* Section 1: Bespoke Tailoring Process (Step 1 -> Step 5) */}
         <TailoringStudio

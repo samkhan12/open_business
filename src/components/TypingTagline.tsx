@@ -6,10 +6,10 @@ const TYPE_SPEED_MS = 70;
 const PAUSE_BETWEEN_LINES_MS = 350;
 
 /**
- * Typing tagline shown over the hero background image, top right.
+ * Typing tagline (used at the top of the Imambara story section).
  * Line one is bold and upright, line two is italic and gold.
  */
-export function TypingTagline({ className = '' }: { className?: string }) {
+export function TypingTagline({ className = '', align = 'right' }: { className?: string; align?: 'right' | 'center' }) {
   const [count, setCount] = useState(0);
   const total = LINE_ONE.length + LINE_TWO.length;
 
@@ -32,7 +32,7 @@ export function TypingTagline({ className = '' }: { className?: string }) {
   );
 
   return (
-    <div className={`text-right ${className}`}>
+    <div className={`${align === 'center' ? 'text-center' : 'text-right'} ${className}`}>
       {/* Screen readers get the full text at once; the typed text is decorative. */}
       <p className="sr-only">
         {LINE_ONE}. {LINE_TWO}

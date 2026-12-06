@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TypingTagline } from './TypingTagline';
 
 /**
  * "Our story" banner: the Lucknow Imambara line drawing, shown large, with the headline,
@@ -13,8 +14,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const IMAGE_SRC = '/assets/imambara-story.png'; // public/assets/imambara-story.png (line art, no text)
 const IMAGE_ALT = 'Gold line drawing of the Bara Imambara in Lucknow';
-
-const HEADLINE = 'A family of tailors, generation after generation';
 
 const STATS = [
   { to: 20000, decimals: 0, suffix: '+', label: 'Bespoke outfits crafted' },
@@ -280,17 +279,17 @@ export function ImambaraBanner() {
     }
   }, [mode]);
 
-  const words = HEADLINE.split(' ');
   const rootClass = `story-root ${mode !== 'idle' ? 'story-in' : ''} ${mode === 'snapped' ? 'story-snapped' : ''}`;
 
   return (
     <section
       ref={sectionRef}
       id="our-story"
-      aria-labelledby="our-story-title"
-      className={`${rootClass} relative isolate overflow-hidden pb-12 pt-16 text-[#F5F3F0] lg:pb-16 lg:pt-24`}
-      // top fades in from the hero's colour (#111914), so the two sections read as one scene
-      style={{ background: 'linear-gradient(to bottom, #111914 0, #1B271F 260px, #1B271F 100%)' }}
+      aria-label="Our story"
+      className={`${rootClass} relative isolate overflow-hidden pb-14 pt-10 text-[#F5F3F0] lg:pb-20 lg:pt-14`}
+      // starts in the header's colour (#1B271F) and ends in the showroom section's colour (#111914),
+      // so the page reads as one continuous scene from the header down into the next section
+      style={{ background: 'linear-gradient(to bottom, #1B271F 0, #1B271F 62%, #111914 100%)' }}
     >
       {/* warm glow behind the building */}
       <div
@@ -302,17 +301,9 @@ export function ImambaraBanner() {
         <p className="story-fade text-xs font-medium uppercase tracking-[0.2em] text-[#C5A572] sm:text-sm" style={delay(0.1)}>
           Our story · Since 1960
         </p>
-        <h2
-          id="our-story-title"
-          aria-label={HEADLINE}
-          className="font-display mt-4 text-[2.1rem] font-medium leading-[1.08] text-[#C9A35E] sm:text-5xl lg:text-[4.4rem]"
-        >
-          {words.map((w, i) => (
-            <React.Fragment key={`${w}-${i}`}>
-              <span aria-hidden="true" className="story-word" style={delay(0.15 + i * 0.09)}>{w}</span>{' '}
-            </React.Fragment>
-          ))}
-        </h2>
+        <div className="story-fade mt-4" style={delay(0.15)}>
+          <TypingTagline align="center" />
+        </div>
         <p className="story-fade mx-auto mt-5 max-w-[46em] text-[15px] font-light leading-relaxed sm:text-lg" style={delay(0.9)}>
           Idrisian Bros has been providing cloth and custom tailoring since 1960. Our craft is older than our shop:
           it is a trade that has been in our family for generations.
