@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.idrisianbros.app",
+      "sha256_cert_fingerprints": [
+        "33:C7:DF:4E:3F:46:49:95:4F:63:96:BD:F7:05:BB:07:63:CE:4A:B5:D0:A7:70:13:0E:25:F5:32:4F:ED:36:2B"
+      ]
+    }
+  }
+]

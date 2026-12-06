@@ -1,0 +1,83 @@
+name: Build Android app
+
+# Builds the Idrisian Bros Android app (.apk) from the live website using
+# Bubblewrap (Trusted Web Activity) and publishes it as a GitHub Release,
+# so the website can link to:
+#   https://github.com/samkhan12/open_business/releases/latest/download/idrisian-bros.apk
+#
+# One-time setup: add these repository secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64    contents of idrisian.keystore.b64
+#   ANDROID_KEYSTORE_PASSWORD  the keystore password (also used as the key password)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - twa-manifest.json
+      - .github/workflows/build-android-app.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check signing secrets
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ] || [ -z "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets, then run this workflow again."
+            exit 1
+          fi
+
+      - name: Prepare Android SDK and Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli
+          mkdir -p "$HOME/.bubblewrap"
+          cat > "$HOME/.bubblewrap/config.json" <<EOF
+          {"jdkPath": "$JAVA_HOME", "androidSdkPath": "$ANDROID_HOME"}
+          EOF
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p twa-build
+          cp twa-manifest.json twa-build/twa-manifest.json
+          cd twa-build
+          echo "$KEYSTORE_B64" | base64 -d > android.keystore
+          # bump the version code on every run so updates install over older versions
+          node -e "const f='twa-manifest.json';const m=require('./'+f);m.appVersionCode=Number(process.env.GITHUB_RUN_NUMBER);m.appVersion='1.0.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
+          bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+          cp app-release-signed.apk ../idrisian-bros.apk
+          cp app-release-bundle.aab ../idrisian-bros.aab || true
+
+      - name: Show signing fingerprint
+        run: |
+          keytool -list -v -keystore twa-build/android.keystore -storepass "$BUBBLEWRAP_KEYSTORE_PASSWORD" 2>/dev/null | grep "SHA256:" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-1.0.${GITHUB_RUN_NUMBER}"
+          FILES="idrisian-bros.apk"
+          [ -f idrisian-bros.aab ] && FILES="$FILES idrisian-bros.aab"
+          gh release create "$TAG" $FILES --title "Idrisian Bros Android app $TAG" --notes "Android app built from https://my.idrisian-brothers.workers.dev/" --latest

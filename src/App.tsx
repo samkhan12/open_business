@@ -8,6 +8,7 @@ import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
 import { ImambaraBanner } from './components/ImambaraBanner';
+import { InstallApp } from './components/InstallApp';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
 import { getLanguageMeta, getTranslations, SUPPORTED_LANGUAGES } from './i18n/translations';
@@ -932,6 +933,8 @@ export function App() {
               </p>
             </div>
           </div>
+
+          <InstallApp />
 
           {/* Bottom Copyright & Language Bar */}
           <div className="mt-8 flex flex-col justify-between gap-4 border-t border-white/15 pt-6 text-xs text-[#F5F3F0]/75 sm:flex-row sm:items-center">
