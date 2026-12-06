@@ -82,6 +82,8 @@ jobs:
           mkdir -p twa-build
           cp twa-manifest.json twa-build/twa-manifest.json
           cd twa-build
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/android-sdk"
           echo "$KEYSTORE_B64" | base64 -d > android.keystore
           # bump the version code on every run so updates install over older versions
           node -e "const f='twa-manifest.json';const m=require('./'+f);m.appVersionCode=Number(process.env.GITHUB_RUN_NUMBER);m.appVersion='1.0.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
