@@ -48,7 +48,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
 .in .head h1 .w{opacity:1;filter:blur(0);transform:none}
 
 /* the drawing: bigger than the page column, rises behind the paragraph, dissolves into the stats */
-.stage{position:relative;z-index:1;margin-top:clamp(-70px,-4vw,-24px);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stage{position:relative;z-index:1;margin-top:clamp(-70px,-4vw,-24px);overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .stage canvas{
   display:block;width:max(114%,860px);aspect-ratio:1376/396;height:auto;
   margin-left:50%;transform:translateX(-50%);
@@ -62,6 +62,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
 .stats{
   position:relative;z-index:3;margin:clamp(-120px,-8vw,-36px) auto 0;padding:0 24px;max-width:1280px;
   display:grid;grid-template-columns:repeat(4,1fr);gap:24px;text-align:center;
+  pointer-events:none; /* lets the cursor reach the drawing underneath */
 }
 .stat{transition:opacity 1.6s ease,filter 1.6s ease,transform 1.6s ease;transition-delay:var(--d,0s)}
 .stat b{display:block;font-family:var(--serif);font-weight:600;font-size:clamp(34px,4.6vw,60px);line-height:1;color:var(--ink);font-variant-numeric:tabular-nums lining-nums;margin-bottom:10px}
@@ -75,8 +76,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
   transition-delay:var(--d,0s);
 }
 
+.hint{margin:clamp(22px,3vw,34px) auto 0;text-align:center;font-size:13px;font-weight:300;letter-spacing:.04em;color:var(--ink);opacity:.6;padding:0 24px}
 .snap{
-  display:block;margin:clamp(28px,4vw,48px) auto 0;font:400 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
+  display:block;margin:16px auto 0;font:400 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;
   color:var(--gold);background:transparent;border:1px solid rgba(201,163,94,.5);padding:13px 22px;border-radius:999px;cursor:pointer;
   transition:background .25s,color .25s,border-color .25s;
 }
@@ -107,7 +109,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
     <p class="lede">Idrisian Bros has been providing cloth and custom tailoring since 1960. Our craft is older than our shop: it is a trade that has been in our family for generations.</p>
   </header>
 
-  <div class="stage" id="stage" title="Click to snap">
+  <div class="stage" id="stage">
     <canvas id="cv" role="img" aria-label="Line drawing of the Bara Imambara in Lucknow"></canvas>
   </div>
 
@@ -118,6 +120,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
     <div class="stat"><b data-to="98.5" data-dec="1" data-suffix="%">0</b><span>On-time event delivery</span></div>
   </div>
 
+  <p class="hint">Move your cursor over the drawing to scatter the gold. Press and hold to swirl it in.</p>
   <button class="snap" id="snapBtn" type="button" aria-pressed="false">Snap</button>
 </section>
 
@@ -158,7 +161,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
   }
 
   /* ---- dust particles built from the drawing ---- */
-  let N=0, hx,hy,dx,dy,dl,cr,cg,cb,ca, W=0,H=0, buf, imgData, phase=0, raf=0;
+  let N=0, hx,hy,dx,dy,dl,cr,cg,cb,ca, ox,oy,vx,vy,ks, W=0,H=0, buf, imgData, phase=0, raf=0, anim=null, energy=false, sc=1;
+  const ptr={x:-9999,y:-9999,inside:false,down:false};
   const img = new Image();
   let loaded=false;
   function useStatic(){
@@ -190,6 +194,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
     hx=new Uint16Array(N); hy=new Uint16Array(N);
     dx=new Float32Array(N); dy=new Float32Array(N); dl=new Float32Array(N);
     cr=new Uint8Array(N); cg=new Uint8Array(N); cb=new Uint8Array(N); ca=new Uint8Array(N);
+    ox=new Float32Array(N); oy=new Float32Array(N); vx=new Float32Array(N); vy=new Float32Array(N);
+    ks=new Float32Array(N); for(let i=0;i<N;i++) ks[i]=0.035+Math.random()*0.03;
+    sc=W/1376;
     const s=W/1376; let k=0;
     for(let y=0;y<H;y++) for(let x=0;x<W;x++){
       const i=(y*W+x)*4, r=d[i], g=d[i+1], b=d[i+2], m=Math.max(r,g,b);
@@ -214,7 +221,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
       let u=phase*(1+S)-dl[i]*S; u=u<0?0:u>1?1:u;
       if(u===0) continue;
       const e=u*u*(3-2*u), inv=1-e;
-      const x=(hx[i]+dx[i]*inv)|0, y=(hy[i]+dy[i]*inv)|0;
+      const x=(hx[i]+dx[i]*inv+ox[i])|0, y=(hy[i]+dy[i]*inv+oy[i])|0;
       if(x<0||y<0||x>=W||y>=H) continue;
       const p=(y*W+x)*4;
       buf[p]=cr[i]; buf[p+1]=cg[i]; buf[p+2]=cb[i]; buf[p+3]=ca[i]*e;
@@ -222,17 +229,56 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
     ctx.putImageData(imgData,0,0);
   }
 
-  function animate(to,dur,done){
-    cancelAnimationFrame(raf);
-    const from=phase, t0=performance.now();
-    if(reduce){ phase=to; draw(); done&&done(); return; }
-    const step=now=>{
-      const p=Math.min((now-t0)/dur,1), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-      phase=from+(to-from)*e; draw();
-      if(p<1) raf=requestAnimationFrame(step); else done&&done();
-    };
-    raf=requestAnimationFrame(step);
+  /* ---- pointer physics: cursor scatters the gold, press and hold swirls it in ---- */
+  function physics(){
+    const on=ptr.inside && phase>.9 && !reduce;
+    if(!on && !energy) return false;
+    const R=120*sc, R2=R*R, down=ptr.down;
+    let moving=false;
+    for(let i=0;i<N;i++){
+      let ax=-ox[i]*ks[i], ay=-oy[i]*ks[i];
+      if(on){
+        const px=hx[i]+ox[i]-ptr.x, py=hy[i]+oy[i]-ptr.y, d2=px*px+py*py;
+        if(d2<R2 && d2>0.01){
+          const d=Math.sqrt(d2), f=1-d/R, nx=px/d, ny=py/d;
+          if(down){ const g=f*1.5*sc; ax+=-nx*g-ny*f*1.1*sc; ay+=-ny*g+nx*f*1.1*sc; }   // pull in + swirl
+          else    { const g=f*f*3.6*sc; ax+=nx*g; ay+=ny*g; }                           // scatter
+        }
+      }
+      const nvx=(vx[i]+ax)*0.88, nvy=(vy[i]+ay)*0.88;
+      vx[i]=nvx; vy[i]=nvy; ox[i]+=nvx; oy[i]+=nvy;
+      if(Math.abs(ox[i])+Math.abs(oy[i])+Math.abs(nvx)+Math.abs(nvy)>0.08) moving=true;
+    }
+    energy=moving;
+    return moving;
   }
+
+  function frame(now){
+    raf=0;
+    if(anim){
+      const p=Math.min(Math.max((now-anim.t0)/anim.dur,0),1), e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+      phase=anim.from+(anim.to-anim.from)*e;
+      if(p>=1) anim=null;
+    }
+    const moving=physics();
+    draw();
+    if(anim||moving||(ptr.inside&&phase>.9&&!reduce)) raf=requestAnimationFrame(frame);
+  }
+  function kick(){ if(!raf) raf=requestAnimationFrame(frame); }
+  function animate(to,dur){
+    if(reduce){ phase=to; draw(); return; }
+    anim={from:phase,to,t0:performance.now(),dur}; kick();
+  }
+
+  function setPtr(e){
+    const r=cv.getBoundingClientRect();
+    ptr.x=(e.clientX-r.left)*(W/r.width); ptr.y=(e.clientY-r.top)*(H/r.height);
+  }
+  stage.addEventListener('pointermove',e=>{ ptr.inside=true; setPtr(e); kick(); });
+  stage.addEventListener('pointerdown',e=>{ ptr.inside=true; ptr.down=true; setPtr(e); kick(); });
+  addEventListener('pointerup',()=>{ ptr.down=false; kick(); });
+  stage.addEventListener('pointerleave',()=>{ ptr.inside=false; ptr.down=false; kick(); });
+  stage.addEventListener('pointercancel',()=>{ ptr.inside=false; ptr.down=false; kick(); });
 
   /* ---- states ---- */
   let snapped=false, started=false;
@@ -255,7 +301,6 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)
   }
   const toggle=()=>{ if(!started) return; snapped?restore():snap(); };
   btn.addEventListener('click',toggle);
-  stage.addEventListener('click',toggle);
 
   img.onload=()=>{
     loaded=true; build();

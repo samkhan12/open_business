@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  * paragraph and animated numbers laid directly over it.
  *
  *  - The drawing assembles out of gold dust when it scrolls into view and the numbers count up.
- *  - "Snap" (or a click on the drawing) turns the drawing and the text to dust; click again to restore.
+ *  - Move the cursor over the drawing to scatter the gold; press and hold to swirl it in (touch works too).
+ *  - The Snap button turns the drawing and the text to dust; click again to restore.
  *  - Its top fades in from the hero's colour, so no edge is visible between the two sections.
  *  - If the canvas can't be used (blocked, or the image fails), the plain drawing is shown instead.
  */
@@ -58,6 +59,7 @@ function CountUp({ to, decimals, suffix, runId, startDelayMs }: {
 export function ImambaraBanner() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
 
   const [mode, setMode] = useState<Mode>('idle');
@@ -68,18 +70,24 @@ export function ImambaraBanner() {
   /* ---------- dust engine: turns the gold lines of the drawing into particles ---------- */
   useEffect(() => {
     const canvas = canvasRef.current;
+    const stage = stageRef.current;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) { setFallback(true); return; }
+    if (!canvas || !stage || !ctx) { setFallback(true); return; }
 
     let raf = 0;
     let phase = 0; // 0 = dust, 1 = drawing
-    let N = 0, W = 0, H = 0;
+    let anim: { from: number; to: number; t0: number; dur: number } | null = null;
+    let energy = false;
+    let N = 0, W = 0, H = 0, sc = 1;
     let hx = new Uint16Array(0), hy = new Uint16Array(0);
     let dx = new Float32Array(0), dy = new Float32Array(0), dl = new Float32Array(0);
+    let ox = new Float32Array(0), oy = new Float32Array(0), vx = new Float32Array(0), vy = new Float32Array(0), ks = new Float32Array(0);
     let cr = new Uint8Array(0), cg = new Uint8Array(0), cb = new Uint8Array(0), ca = new Uint8Array(0);
     let imageData: ImageData | null = null;
     let buf: Uint8ClampedArray | null = null;
     let resizeTimer = 0;
+    const ptr = { x: -9999, y: -9999, inside: false, down: false };
+    const reduce = prefersReducedMotion();
     const img = new Image();
 
     const draw = () => {
@@ -92,14 +100,52 @@ export function ImambaraBanner() {
         if (u === 0) continue;
         const e = u * u * (3 - 2 * u);
         const inv = 1 - e;
-        const x = (hx[i] + dx[i] * inv) | 0;
-        const y = (hy[i] + dy[i] * inv) | 0;
+        const x = (hx[i] + dx[i] * inv + ox[i]) | 0;
+        const y = (hy[i] + dy[i] * inv + oy[i]) | 0;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const p = (y * W + x) * 4;
         buf[p] = cr[i]; buf[p + 1] = cg[i]; buf[p + 2] = cb[i]; buf[p + 3] = ca[i] * e;
       }
       ctx.putImageData(imageData, 0, 0);
     };
+
+    /* pointer physics: the cursor scatters the gold, press-and-hold swirls it in */
+    const physics = (): boolean => {
+      const on = ptr.inside && phase > 0.9 && !reduce;
+      if (!on && !energy) return false;
+      const R = 120 * sc, R2 = R * R, down = ptr.down;
+      let moving = false;
+      for (let i = 0; i < N; i++) {
+        let ax = -ox[i] * ks[i], ay = -oy[i] * ks[i];
+        if (on) {
+          const px = hx[i] + ox[i] - ptr.x, py = hy[i] + oy[i] - ptr.y, d2 = px * px + py * py;
+          if (d2 < R2 && d2 > 0.01) {
+            const d = Math.sqrt(d2), f = 1 - d / R, nx = px / d, ny = py / d;
+            if (down) { const g = f * 1.5 * sc; ax += -nx * g - ny * f * 1.1 * sc; ay += -ny * g + nx * f * 1.1 * sc; }
+            else { const g = f * f * 3.6 * sc; ax += nx * g; ay += ny * g; }
+          }
+        }
+        const nvx = (vx[i] + ax) * 0.88, nvy = (vy[i] + ay) * 0.88;
+        vx[i] = nvx; vy[i] = nvy; ox[i] += nvx; oy[i] += nvy;
+        if (Math.abs(ox[i]) + Math.abs(oy[i]) + Math.abs(nvx) + Math.abs(nvy) > 0.08) moving = true;
+      }
+      energy = moving;
+      return moving;
+    };
+
+    const frame = (now: number) => {
+      raf = 0;
+      if (anim) {
+        const p = Math.min(Math.max((now - anim.t0) / anim.dur, 0), 1);
+        const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        phase = anim.from + (anim.to - anim.from) * e;
+        if (p >= 1) anim = null;
+      }
+      const moving = physics();
+      draw();
+      if (anim || moving || (ptr.inside && phase > 0.9 && !reduce)) raf = requestAnimationFrame(frame);
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
 
     const build = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -124,9 +170,11 @@ export function ImambaraBanner() {
       N = count;
       hx = new Uint16Array(N); hy = new Uint16Array(N);
       dx = new Float32Array(N); dy = new Float32Array(N); dl = new Float32Array(N);
+      ox = new Float32Array(N); oy = new Float32Array(N); vx = new Float32Array(N); vy = new Float32Array(N);
+      ks = new Float32Array(N);
       cr = new Uint8Array(N); cg = new Uint8Array(N); cb = new Uint8Array(N); ca = new Uint8Array(N);
 
-      const s = W / 1376;
+      sc = W / 1376;
       let k = 0;
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
@@ -138,9 +186,10 @@ export function ImambaraBanner() {
           hx[k] = x; hy[k] = y;
           cr[k] = Math.min(255, r * f); cg[k] = Math.min(255, g * f); cb[k] = Math.min(255, b * f);
           ca[k] = Math.round(Math.min(1, (m - 40) / 150) * 255);
-          dx[k] = (50 + Math.random() * 230) * s;        // wind blows right and up
-          dy[k] = (-20 - Math.random() * 190 + (Math.random() - 0.5) * 60) * s;
+          dx[k] = (50 + Math.random() * 230) * sc;       // wind blows right and up
+          dy[k] = (-20 - Math.random() * 190 + (Math.random() - 0.5) * 60) * sc;
           dl[k] = Math.min(1, (x / W) * 0.82 + Math.random() * 0.18); // sweeps left to right
+          ks[k] = 0.035 + Math.random() * 0.03;          // each grain springs back at its own pace
           k++;
         }
       }
@@ -153,20 +202,26 @@ export function ImambaraBanner() {
 
     engineRef.current = {
       to(target, durationMs) {
-        cancelAnimationFrame(raf);
-        if (prefersReducedMotion()) { phase = target; draw(); return; }
-        const from = phase;
-        const t0 = performance.now();
-        const step = (now: number) => {
-          const p = Math.min((now - t0) / durationMs, 1);
-          const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-          phase = from + (target - from) * e;
-          draw();
-          if (p < 1) raf = requestAnimationFrame(step);
-        };
-        raf = requestAnimationFrame(step);
+        if (reduce) { phase = target; draw(); return; }
+        anim = { from: phase, to: target, t0: performance.now(), dur: durationMs };
+        kick();
       },
     };
+
+    const setPtr = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      ptr.x = (e.clientX - r.left) * (W / r.width);
+      ptr.y = (e.clientY - r.top) * (H / r.height);
+    };
+    const onMove = (e: PointerEvent) => { ptr.inside = true; setPtr(e); kick(); };
+    const onDown = (e: PointerEvent) => { ptr.inside = true; ptr.down = true; setPtr(e); kick(); };
+    const onUp = () => { ptr.down = false; kick(); };
+    const onLeave = () => { ptr.inside = false; ptr.down = false; kick(); };
+    stage.addEventListener('pointermove', onMove);
+    stage.addEventListener('pointerdown', onDown);
+    stage.addEventListener('pointerleave', onLeave);
+    stage.addEventListener('pointercancel', onLeave);
+    window.addEventListener('pointerup', onUp);
 
     img.onload = build;
     img.onerror = () => setFallback(true);
@@ -182,6 +237,11 @@ export function ImambaraBanner() {
       cancelAnimationFrame(raf);
       window.clearTimeout(resizeTimer);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointerup', onUp);
+      stage.removeEventListener('pointermove', onMove);
+      stage.removeEventListener('pointerdown', onDown);
+      stage.removeEventListener('pointerleave', onLeave);
+      stage.removeEventListener('pointercancel', onLeave);
       engineRef.current = null;
     };
   }, []);
@@ -261,9 +321,8 @@ export function ImambaraBanner() {
 
       {/* the drawing: wider than the page column, rises behind the paragraph, dissolves into the numbers */}
       <div
-        className="relative z-[1] -mt-4 cursor-pointer overflow-hidden sm:-mt-8 lg:-mt-16"
-        onClick={toggle}
-        title={mode === 'snapped' ? 'Click to bring it back' : 'Click to snap'}
+        ref={stageRef}
+        className="relative z-[1] -mt-4 cursor-crosshair touch-pan-y select-none overflow-hidden sm:-mt-8 lg:-mt-16"
       >
         {fallback ? (
           <img src={IMAGE_SRC} alt={IMAGE_ALT} className="story-canvas story-mask block h-auto" />
@@ -272,7 +331,7 @@ export function ImambaraBanner() {
         )}
       </div>
 
-      <div className="relative z-10 mx-auto -mt-10 grid max-w-[1280px] grid-cols-2 gap-x-4 gap-y-9 px-6 text-center sm:-mt-16 lg:-mt-28 lg:grid-cols-4 lg:gap-6 lg:px-8">
+      <div className="pointer-events-none relative z-10 mx-auto -mt-10 grid max-w-[1280px] grid-cols-2 gap-x-4 gap-y-9 px-6 text-center sm:-mt-16 lg:-mt-28 lg:grid-cols-4 lg:gap-6 lg:px-8">
         {STATS.map((s, i) => (
           <div key={s.label} className="story-fade" style={delay(0.9 + i * 0.18)}>
             <div className="font-display text-4xl font-semibold tabular-nums text-[#F5F3F0] sm:text-5xl lg:text-6xl" aria-hidden="true">
@@ -286,12 +345,16 @@ export function ImambaraBanner() {
         ))}
       </div>
 
+      <p className="story-fade relative z-10 mx-auto mt-8 max-w-md px-6 text-center text-[13px] font-light tracking-wide text-[#F5F3F0]/60" style={delay(1.6)}>
+        Move your cursor over the drawing to scatter the gold. Press and hold to swirl it in.
+      </p>
+
       <button
         type="button"
         onClick={toggle}
         aria-pressed={mode === 'snapped'}
         disabled={mode === 'idle'}
-        className="relative z-10 mx-auto mt-10 block rounded-full border border-[#C5A572]/50 px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-[#C5A572] transition-colors hover:border-[#C5A572] hover:bg-[#C5A572] hover:text-[#1B271F] disabled:opacity-40"
+        className="relative z-10 mx-auto mt-4 block rounded-full border border-[#C5A572]/50 px-6 py-3 text-xs font-medium uppercase tracking-[0.14em] text-[#C5A572] transition-colors hover:border-[#C5A572] hover:bg-[#C5A572] hover:text-[#1B271F] disabled:opacity-40"
       >
         {mode === 'snapped' ? 'Bring it back' : 'Snap'}
       </button>
