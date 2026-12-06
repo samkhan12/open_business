@@ -70,6 +70,7 @@ jobs:
           unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
           cp -r /tmp/cmdtools/cmdline-tools/. "$SDK/"
           (yes || true) | "$SDK/bin/sdkmanager" --licenses --sdk_root="$SDK" > /dev/null || true
+          "$SDK/bin/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;android-36" "build-tools;35.0.0" > /dev/null
           mkdir -p "$HOME/.bubblewrap"
           printf '{"jdkPath": "%s", "androidSdkPath": "%s"}' "$JAVA_HOME" "$SDK" > "$HOME/.bubblewrap/config.json"
           cat "$HOME/.bubblewrap/config.json"
