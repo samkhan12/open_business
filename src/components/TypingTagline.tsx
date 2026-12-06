@@ -6,10 +6,10 @@ const TYPE_SPEED_MS = 70;
 const PAUSE_BETWEEN_LINES_MS = 350;
 
 /**
- * Typing tagline shown on the right, under the header.
+ * Typing tagline shown over the hero background image, top right.
  * Line one is bold and upright, line two is italic and gold.
  */
-export function TypingTagline() {
+export function TypingTagline({ className = '' }: { className?: string }) {
   const [count, setCount] = useState(0);
   const total = LINE_ONE.length + LINE_TWO.length;
 
@@ -26,28 +26,26 @@ export function TypingTagline() {
   const typingLineTwo = count >= LINE_ONE.length && count < total;
 
   const cursor = (
-    <span className="ml-0.5 inline-block w-[2px] animate-pulse bg-[#C5A572]" aria-hidden="true">
+    <span className="ml-0.5 inline-block w-[2px] animate-pulse bg-[#E5C99B]" aria-hidden="true">
       &nbsp;
     </span>
   );
 
   return (
-    <div className="border-b border-[#C5A572]/15 bg-[#1B271F]">
-      <div className="mx-auto max-w-[1280px] px-6 py-2 text-right lg:px-8">
-        {/* Screen readers get the full text at once; the typed text is decorative. */}
-        <p className="sr-only">
-          {LINE_ONE}. {LINE_TWO}
+    <div className={`text-right ${className}`}>
+      {/* Screen readers get the full text at once; the typed text is decorative. */}
+      <p className="sr-only">
+        {LINE_ONE}. {LINE_TWO}
+      </p>
+      <div aria-hidden="true" className="font-display [text-shadow:0_2px_12px_rgba(0,0,0,0.85)]">
+        <p className="min-h-[1.3em] text-3xl font-bold not-italic text-[#F5F3F0] sm:text-4xl lg:text-5xl">
+          {lineOne}
+          {typingLineOne && cursor}
         </p>
-        <div aria-hidden="true" className="font-display">
-          <p className="min-h-[1.3em] text-2xl font-bold not-italic text-[#F5F3F0] sm:text-3xl lg:text-4xl">
-            {lineOne}
-            {typingLineOne && cursor}
-          </p>
-          <p className="min-h-[1.3em] text-xl font-medium italic text-[#C5A572] sm:text-2xl lg:text-3xl">
-            {lineTwo}
-            {typingLineTwo && cursor}
-          </p>
-        </div>
+        <p className="min-h-[1.3em] text-xl font-medium italic text-[#E5C99B] sm:text-2xl lg:text-3xl">
+          {lineTwo}
+          {typingLineTwo && cursor}
+        </p>
       </div>
     </div>
   );
