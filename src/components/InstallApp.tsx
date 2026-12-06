@@ -10,6 +10,14 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
+function AndroidIcon({ className = 'h-6 w-6' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M17.6 9.48l1.84-3.18a.64.64 0 0 0-1.1-.64l-1.87 3.24a11.43 11.43 0 0 0-8.94 0L5.66 5.66a.64.64 0 0 0-1.1.64L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z" />
+    </svg>
+  );
+}
+
 export function InstallApp() {
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -48,8 +56,8 @@ export function InstallApp() {
     setPromptEvent(null);
   };
 
-  const buttonClass =
-    'inline-flex items-center gap-2 rounded-full border border-[#C5A572]/60 px-4 py-2 text-xs font-semibold text-[#F5F3F0] transition hover:bg-[#C5A572] hover:text-[#1B271F]';
+  const badgeSolidClass =
+    'inline-flex items-center gap-3 rounded-xl border border-[#C5A572] bg-[#C5A572] px-4 py-2 text-left text-[#1B271F] transition hover:-translate-y-0.5 hover:bg-[#E5C99B]';
 
   return (
     <section
@@ -67,21 +75,30 @@ export function InstallApp() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {promptEvent && (
-            <button type="button" onClick={install} className={buttonClass}>
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Install app
+            <button type="button" onClick={install} className={badgeSolidClass}>
+              <Download className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <span className="leading-tight">
+                <span className="block text-[10px] opacity-75">Add to home screen</span>
+                <span className="block text-sm font-semibold">Install app</span>
+              </span>
             </button>
           )}
-          <a href={ANDROID_APK_URL} className={buttonClass} rel="noopener">
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Download for Android (.apk)
+          <a href={ANDROID_APK_URL} className={badgeSolidClass} rel="noopener">
+            <AndroidIcon className="h-6 w-6 shrink-0" />
+            <span className="leading-tight">
+              <span className="block text-[10px] opacity-75">Download for</span>
+              <span className="block text-sm font-semibold">Android (.apk)</span>
+            </span>
           </a>
           {isIos && (
-            <button type="button" onClick={() => setShowIosSteps((v) => !v)} className={buttonClass}>
-              <Share className="h-3.5 w-3.5" aria-hidden="true" />
-              Add to iPhone
+            <button type="button" onClick={() => setShowIosSteps((v) => !v)} className={badgeSolidClass}>
+              <Share className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <span className="leading-tight">
+                <span className="block text-[10px] opacity-75">Add to home screen</span>
+                <span className="block text-sm font-semibold">iPhone</span>
+              </span>
             </button>
           )}
         </div>
