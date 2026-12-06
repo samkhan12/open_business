@@ -1,0 +1,51 @@
+name: Test Android app
+
+# Installs the latest released APK on a virtual Android phone, launches it and
+# saves the logs to the "android-test-log" branch so crashes can be diagnosed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/test-android-app.yml
+      - .github/scripts/emulator-test.sh
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/scripts/emulator-test.sh
+
+      - name: Save logs to a branch
+        if: always()
+        run: |
+          mkdir -p /tmp/logs
+          cp emulator-out/summary.txt emulator-out/crash.txt emulator-out/logcat-app.txt /tmp/logs/ 2>/dev/null || echo "no emulator output" > /tmp/logs/summary.txt
+          tail -400 emulator-out/logcat-full.txt > /tmp/logs/logcat-tail.txt 2>/dev/null || true
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q --orphan android-test-log
+          git rm -rf -q . || true
+          cp /tmp/logs/* .
+          git add -- summary.txt crash.txt logcat-app.txt logcat-tail.txt 2>/dev/null || git add -A
+          git commit -q -m "Android emulator test run ${GITHUB_RUN_NUMBER}"
+          git push -q -f origin android-test-log
