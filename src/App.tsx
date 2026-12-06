@@ -639,8 +639,6 @@ export function App() {
         )}
       </header>
 
-      <TypingTagline />
-
       <main id="top">
         {/* Hero Top Section with Full Uncropped Showroom Motion & Deep Forest Contrast */}
         <section className="relative overflow-hidden border-b border-[#C5A572]/25 bg-[#111914]">
@@ -659,6 +657,8 @@ export function App() {
           />
 
           <div className="relative z-10 mx-auto max-w-[1280px] px-6 py-10 lg:px-8 lg:py-12">
+            {/* Typing tagline over the background image: top right on desktop, above the card on small screens */}
+            <TypingTagline className="mb-5 lg:pointer-events-none lg:absolute lg:right-8 lg:top-10 lg:z-20 lg:mb-0" />
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Frosted Savile Forest Glass Copy, Language Switcher & Service Mode Control */}
               <div className="animate-hero-reveal flex flex-col justify-between rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/62 p-6 text-[#F5F3F0] shadow-2xl backdrop-blur-[4px] sm:p-8 lg:col-span-6">
@@ -867,21 +867,28 @@ export function App() {
       <footer className="border-t border-[#C5A572]/25 bg-[#1B271F] py-12 text-[#F5F3F0]">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
           {/* About Us: short history, link to the full story page, and social icons */}
-          <div id="about-us" className="mb-10 max-w-xl border-b border-white/15 pb-8 text-left">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#C5A572]">About Us</h3>
-            <p className="text-sm leading-relaxed text-[#F5F3F0]/90">
-              Providing cloth and custom tailoring since 1960. The Idrisi family are hereditary tailors, a craft carried by
-              our forefathers since very old times and passed from generation to generation. Today the business is led by
-              one of the family&rsquo;s sons, Mr. Meraj Ahmad, who carries the same values of honest cloth and a perfect fit
-              into the future.
-            </p>
-            <a
-              href="/about-history.html"
-              className="mt-3 inline-block border-b border-[#C5A572] text-sm font-medium text-[#C5A572] hover:opacity-80"
-            >
-              Read our full story &rarr;
-            </a>
-            <div className="mt-5">
+          <div
+            id="about-us"
+            className="mb-10 flex flex-col gap-8 border-b border-white/15 pb-8 text-left md:flex-row md:items-start md:justify-between"
+          >
+            <div className="max-w-xl">
+              <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#C5A572]">About Us</h3>
+              <p className="text-sm leading-relaxed text-[#F5F3F0]/90">
+                Providing cloth and custom tailoring since 1960. The Idrisi family are hereditary tailors, a craft carried
+                by our forefathers since very old times and passed from generation to generation. Today the business is
+                led by one of the family&rsquo;s sons, Mr. Meraj Ahmad, who carries the same values of honest cloth and a
+                perfect fit into the future.
+              </p>
+              <a
+                href="/about-history.html"
+                className="mt-3 inline-block border-b border-[#C5A572] text-sm font-medium text-[#C5A572] hover:opacity-80"
+              >
+                Read our full story &rarr;
+              </a>
+            </div>
+
+            {/* Social icons on the right side of the footer */}
+            <div className="md:ml-auto md:pt-8">
               <SocialIcons />
             </div>
           </div>
