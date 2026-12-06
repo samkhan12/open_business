@@ -6,6 +6,8 @@ import { ClothVault } from './components/ClothVault';
 import { buildGoogleMapsPinUrl, MapsRootProvider } from './components/LocationMapPicker';
 import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
+import { SocialIcons } from './components/SocialIcons';
+import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
 import { getLanguageMeta, getTranslations, SUPPORTED_LANGUAGES } from './i18n/translations';
@@ -637,6 +639,8 @@ export function App() {
         )}
       </header>
 
+      <TypingTagline />
+
       <main id="top">
         {/* Hero Top Section with Full Uncropped Showroom Motion & Deep Forest Contrast */}
         <section className="relative overflow-hidden border-b border-[#C5A572]/25 bg-[#111914]">
@@ -862,6 +866,26 @@ export function App() {
       {/* Deep Savile Forest Footer with Cream Ink & Champagne Gold Accents */}
       <footer className="border-t border-[#C5A572]/25 bg-[#1B271F] py-12 text-[#F5F3F0]">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
+          {/* About Us: short history, link to the full story page, and social icons */}
+          <div id="about-us" className="mb-10 max-w-xl border-b border-white/15 pb-8 text-left">
+            <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#C5A572]">About Us</h3>
+            <p className="text-sm leading-relaxed text-[#F5F3F0]/90">
+              Providing cloth and custom tailoring since 1960. The Idrisi family are hereditary tailors, a craft carried by
+              our forefathers since very old times and passed from generation to generation. Today the business is led by
+              one of the family&rsquo;s sons, Mr. Meraj Ahmad, who carries the same values of honest cloth and a perfect fit
+              into the future.
+            </p>
+            <a
+              href="/about-history.html"
+              className="mt-3 inline-block border-b border-[#C5A572] text-sm font-medium text-[#C5A572] hover:opacity-80"
+            >
+              Read our full story &rarr;
+            </a>
+            <div className="mt-5">
+              <SocialIcons />
+            </div>
+          </div>
+
           <div className="flex flex-col justify-between gap-6 text-xs text-[#F5F3F0]/75 lg:flex-row lg:items-center">
             <div className="space-y-1.5">
               <div>
