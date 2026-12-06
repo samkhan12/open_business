@@ -7,6 +7,7 @@ import { buildGoogleMapsPinUrl, MapsRootProvider } from './components/LocationMa
 import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
+import { StatsBand } from './components/StatsBand';
 import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
@@ -528,7 +529,7 @@ export function App() {
             href="#top"
             className="font-display text-2xl font-semibold tracking-tight text-[#F5F3F0] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
           >
-            Idrisian Bros
+            Idrisian <span className="text-[#C5A572]">Bros</span>
           </a>
 
           {/* Zone 2: 5 concise single-line text links with champagne underline */}
@@ -763,27 +764,6 @@ export function App() {
                 </div>
               </div>
 
-              {/* Right Unobstructed View of the Showroom */}
-              <div className="animate-hero-reveal-delay-1 flex min-h-[200px] flex-col justify-end p-2 lg:col-span-6 lg:min-h-[380px] lg:items-end">
-                <div className="max-w-sm rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/72 px-4 py-3 text-[#F5F3F0] backdrop-blur-[4px] transition-colors hover:border-[#C5A572]/70">
-                  <p className="text-[11px] font-medium tracking-[0.1em] uppercase text-[#E5C99B]">
-                    Idrisian Bros · Lucknow Showroom
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#F5F3F0]/90">
-                    Dandaiya Bazaar, Sharma Market · Custom Suiting, Shirting, Coats &amp; Ceremonial Wear
-                  </p>
-                  <a
-                    href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5C99B] hover:text-white hover:underline"
-                  >
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    <span>Visit our shop Lucknow</span>
-                    <ExternalLink className="h-3 w-3 shrink-0" />
-                  </a>
-                </div>
-              </div>
             </div>
 
             {/* 4-Column Translucent Service Strip below Hero Split */}
@@ -835,6 +815,9 @@ export function App() {
           onCustomizeCategory={handleCustomizeCategory}
         />
 
+        {/* Trust numbers band, just above the booking appointment form */}
+        <StatsBand />
+
         {/* Section 3: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
         {loadingState ? (
           <section className="border-t border-[#DCD6CC] bg-white py-16">
@@ -871,21 +854,12 @@ export function App() {
             id="about-us"
             className="mb-10 flex flex-col gap-8 border-b border-white/15 pb-8 text-left md:flex-row md:items-start md:justify-between"
           >
-            <div className="max-w-xl">
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#C5A572]">About Us</h3>
-              <p className="text-sm leading-relaxed text-[#F5F3F0]/90">
-                Providing cloth and custom tailoring since 1960. The Idrisi family are hereditary tailors, a craft carried
-                by our forefathers since very old times and passed from generation to generation. Today the business is
-                led by one of the family&rsquo;s sons, Mr. Meraj Ahmad, who carries the same values of honest cloth and a
-                perfect fit into the future.
-              </p>
-              <a
-                href="/about-history.html"
-                className="mt-3 inline-block border-b border-[#C5A572] text-sm font-medium text-[#C5A572] hover:opacity-80"
-              >
-                Read our full story &rarr;
-              </a>
-            </div>
+            <a
+              href="/about-history.html"
+              className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.12em] text-[#C5A572] hover:opacity-80"
+            >
+              About Us <span aria-hidden="true">&rarr;</span>
+            </a>
 
             {/* Social icons on the right side of the footer */}
             <div className="md:ml-auto md:pt-8">
@@ -896,7 +870,9 @@ export function App() {
           <div className="flex flex-col justify-between gap-6 text-xs text-[#F5F3F0]/75 lg:flex-row lg:items-center">
             <div className="space-y-1.5">
               <div>
-                <span className="font-display text-lg font-semibold text-[#F5F3F0]">Idrisian Bros</span>
+                <span className="font-display text-lg font-semibold text-[#F5F3F0]">
+                  Idrisian <span className="text-[#C5A572]">Bros</span>
+                </span>
                 <span className="mx-2 text-[#C5A572]" aria-hidden="true">
                   ·
                 </span>
