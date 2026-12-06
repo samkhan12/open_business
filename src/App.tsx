@@ -8,7 +8,6 @@ import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
 import { ImambaraBanner } from './components/ImambaraBanner';
-import { StatsBand } from './components/StatsBand';
 import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
@@ -818,9 +817,6 @@ export function App() {
           onTailorWithFabric={handleTailorWithFabric}
           onCustomizeCategory={handleCustomizeCategory}
         />
-
-        {/* Trust numbers band, just above the booking appointment form */}
-        <StatsBand />
 
         {/* Section 3: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
         {loadingState ? (
