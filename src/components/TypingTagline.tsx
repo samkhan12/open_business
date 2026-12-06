@@ -32,14 +32,12 @@ export function TypingTagline({ className = '' }: { className?: string }) {
   );
 
   return (
-    <div
-      className={`rounded-xl border border-[#C5A572]/30 bg-[#111914]/60 px-5 py-3 text-right backdrop-blur-[4px] ${className}`}
-    >
+    <div className={`text-right ${className}`}>
       {/* Screen readers get the full text at once; the typed text is decorative. */}
       <p className="sr-only">
         {LINE_ONE}. {LINE_TWO}
       </p>
-      <div aria-hidden="true" className="font-display [text-shadow:0_2px_10px_rgba(0,0,0,0.9)]">
+      <div aria-hidden="true" className="font-display">
         <p className="min-h-[1.3em] text-3xl font-bold not-italic text-[#F5F3F0] sm:text-4xl lg:text-5xl">
           {lineOne}
           {typingLineOne && cursor}

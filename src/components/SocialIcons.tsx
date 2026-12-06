@@ -43,7 +43,7 @@ const SOCIAL_LINKS = [
 
 export function SocialIcons() {
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex items-center gap-4">
       {SOCIAL_LINKS.map((s) => (
         <a
           key={s.label}
@@ -51,11 +51,11 @@ export function SocialIcons() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={s.label}
-          className="text-[#C5A572] transition hover:-translate-y-0.5 hover:opacity-80"
+          className="inline-flex text-[#C5A572] transition hover:-translate-y-0.5 hover:opacity-80"
         >
           <svg
             viewBox="0 0 24 24"
-            className="h-7 w-7"
+            className="h-[22px] w-[22px]"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
