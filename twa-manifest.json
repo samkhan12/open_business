@@ -1,7 +1,7 @@
 {
   "packageId": "com.idrisianbros.app",
   "host": "my.idrisian-brothers.workers.dev",
-  "name": "Idrisian Bros — Bespoke Tailor & Cloth House",
+  "name": "Idrisian Bros \u2014 Bespoke Tailor & Cloth House",
   "launcherName": "Idrisian Bros",
   "display": "standalone",
   "orientation": "portrait",
@@ -32,5 +32,6 @@
   "shortcuts": [],
   "features": {},
   "additionalTrustedOrigins": [],
-  "retainedBundles": []
+  "retainedBundles": [],
+  "splashScreenFadeOutDuration": 300
 }
