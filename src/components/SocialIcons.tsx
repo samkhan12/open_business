@@ -2,13 +2,12 @@ import React from 'react';
 
 /**
  * Golden social icons, plain (no circle, no border).
- * TODO: replace the Instagram, Facebook and Twitter links with the real profile URLs.
- * WhatsApp uses the shop phone number already shown in the footer.
+ * TODO: replace the Twitter link with the real profile URL.
  */
 const SOCIAL_LINKS = [
   {
     label: 'Instagram',
-    href: 'https://www.instagram.com/',
+    href: 'https://www.instagram.com/idrisiansbros',
     icon: (
       <>
         <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
@@ -19,7 +18,7 @@ const SOCIAL_LINKS = [
   },
   {
     label: 'Facebook',
-    href: 'https://www.facebook.com/',
+    href: 'https://www.facebook.com/profile.php?id=61597501551858',
     icon: <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />,
   },
   {
@@ -31,7 +30,7 @@ const SOCIAL_LINKS = [
   },
   {
     label: 'WhatsApp',
-    href: 'https://wa.me/918853584405',
+    href: 'https://wa.me/15558761559',
     icon: (
       <>
         <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
