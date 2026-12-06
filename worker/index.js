@@ -4,6 +4,9 @@
 //
 // Bindings / secrets:  ATELIER (KV)  ·  RESEND_API_KEY  ·  ORDER_TO  ·  OWNER_PASSCODE (recommended)
 // Optional: MAIL_FROM
+// AI assistant: GEMINI_API_KEY (secret)  ·  optional GEMINI_MODEL
+
+import { handleAssistant } from "./assistant.js";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const enc = new TextEncoder();
@@ -583,7 +586,11 @@ async function api(path, request, env) {
     return missing || authRoutes(path, request, env);
   }
 
-  if (path === "/api/assistant") return fail("The AI assistant is not enabled on this site yet.", 503);
+  if (path === "/api/assistant") {
+    return handleAssistant(request, env, {
+      json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, normalizeGender, genderLabel, cleanStr,
+    });
+  }
 
   // Everything below needs storage.
   const missing = needKv(env);
