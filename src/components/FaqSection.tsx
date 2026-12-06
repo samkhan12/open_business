@@ -26,7 +26,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'faq-offline',
     question: 'Can I visit your Lucknow shop in person to touch the cloth and give my size?',
-    answer: `Yes! Visit ${STORE_CONTACT.address} (open Mon–Sun, 10:30 AM – 8:30 PM) and open our shop pin on Google Maps right inside the booking form.`,
+    answer: `Yes! Visit ${STORE_CONTACT.address} (open daily except Wednesday, 9:00 AM – 10:00 PM) and open our shop pin on Google Maps right inside the booking form.`,
   },
   {
     id: 'faq-garments',

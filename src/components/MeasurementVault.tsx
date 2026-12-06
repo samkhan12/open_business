@@ -176,7 +176,7 @@ export const MeasurementVault: React.FC<MeasurementVaultProps> = ({
               </div>
               <div>
                 <p className="font-semibold text-[#141517]">Shop Fitting Desk</p>
-                <p className="mt-0.5 text-[#5C6066]">Full trial &amp; chalk marking at Sharma Market, Lucknow</p>
+                <p className="mt-0.5 text-[#5C6066]">Full trial &amp; chalk marking at Dandaiya Bazaar, Lucknow</p>
               </div>
               <div>
                 <p className="font-semibold text-[#141517]">Women’s Care</p>

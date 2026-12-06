@@ -9,7 +9,7 @@ const RESEND_URL = "https://api.resend.com/emails";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const FALLBACK_OWNER = "khansamuel678@gmail.com";
-const CENTRE_ADDRESS = "Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021";
+const CENTRE_ADDRESS = "Idrisian Bros, Krishna Complex, Dandaiya Bazaar, Lucknow, 226024";
 const LUCKNOW_SHOP_COORDS = { lat: 26.8467, lng: 80.9462 };
 
 // ----------------------------------------------------------- basics ----

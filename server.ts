@@ -37,7 +37,7 @@ const PORT = 3000;
 const ORDER_RECIPIENT_EMAIL = process.env.ORDER_NOTIFY_EMAIL || 'khansamuel678@gmail.com';
 const OWNER_EMAIL = ORDER_RECIPIENT_EMAIL.trim().toLowerCase();
 const STORE_PHONE = '91-8853584405';
-const CENTRE_ADDRESS = 'Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021';
+const CENTRE_ADDRESS = 'Idrisian Bros, Krishna Complex, Dandaiya Bazaar, Lucknow, 226024';
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const DATA_FILE = path.join(DATA_DIR, 'idrisian-db.json');
 const AUTH_FILE = path.join(DATA_DIR, 'idrisian-auth.json');
@@ -1876,7 +1876,7 @@ async function startServer() {
       });
 
       const systemInstruction = `You are the full-capability AI Assistant for Idrisian Bros, a bespoke cloth house and men's, women's & kids' tailoring studio at ${CENTRE_ADDRESS}.
-Contact Email: ${ORDER_RECIPIENT_EMAIL} | Phone / WhatsApp: ${STORE_PHONE} (8853584405) | Hours: Mon-Sun 10:30 AM - 8:30 PM.
+Contact Email: ${ORDER_RECIPIENT_EMAIL} | Phone / WhatsApp: ${STORE_PHONE} (8853584405) | Hours: Daily except Wednesday, 9:00 AM - 10:00 PM.
 Current User Context: Language=${context?.lang || 'en'}, ServiceMode=${context?.serviceMode || 'online-home'}, OwnerAuthenticated=${isOwner ? `YES (${OWNER_EMAIL})` : 'NO (Public Customer)'}, ItemsInBag=${context?.cartCount ?? 0} (${(context?.cartSummary || []).join('; ') || 'empty'}).
 
 You CAN actually perform all actions for the customer using your tools:

@@ -608,7 +608,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       </div>
                       <div className="col-span-8 p-3 text-[11px] text-[#474D48]">
                         <p className="font-semibold text-[#141916]">Centre Hours &amp; Benches</p>
-                        <p className="font-mono-tabular mt-0.5">Mon – Sun · 10:30 AM – 8:30 PM</p>
+                        <p className="font-mono-tabular mt-0.5">Daily except Wednesday · 9:00 AM – 10:00 PM</p>
                         <p className="mt-0.5">
                           Men’s, Women’s &amp; Kids’ Tailoring, Swatch Books &amp; Alterations
                         </p>

@@ -911,7 +911,7 @@ export function App() {
                 <span className="text-[#F5F3F0]/85">{t.footerTagline}</span>
               </div>
               <p className="text-xs text-[#F5F3F0]/80">
-                Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021 ·{' '}
+                Idrisian Bros, Krishna Complex, Dandaiya Bazaar, Lucknow, 226024 ·{' '}
                 <a
                   href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
                   target="_blank"

@@ -13,7 +13,7 @@ export const STORE_CONTACT = {
   name: 'Idrisian Bros',
   phone: '91-8853584405',
   email: 'khansamuel678@gmail.com',
-  address: 'Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021',
+  address: 'Idrisian Bros, Krishna Complex, Dandaiya Bazaar, Lucknow, 226024',
 };
 
 export const LUCKNOW_SHOP_COORDS: LocationCoords = {
@@ -22,7 +22,7 @@ export const LUCKNOW_SHOP_COORDS: LocationCoords = {
 };
 
 export const CENTRE_BRANCHES = [
-  'Idrisian Bros, Dandaiya Bazaar, Sharma Market Lucknow, 226021',
+  'Idrisian Bros, Krishna Complex, Dandaiya Bazaar, Lucknow, 226024',
 ];
 
 export const STEP2_CLOTH_CATEGORIES: ClothCategoryOption[] = [

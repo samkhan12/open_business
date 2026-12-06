@@ -146,7 +146,7 @@ const EN: TranslationBundle = {
   homeVisitDesc:
     'Our tailor (or female tailor specialist) comes to your home with cloth sample books and a measuring tape.',
   shopVisitDesc:
-    'Visit Idrisian Bros at Dandaiya Bazaar, Sharma Market, Lucknow to touch full cloth rolls and get measured in person.',
+    'Visit Idrisian Bros at Dandaiya Bazaar, Lucknow to touch full cloth rolls and get measured in person.',
   ctaStartDesign: 'Design Your Outfit',
   ctaBrowseCloths: 'See Cloths & Styles',
 
@@ -188,7 +188,7 @@ const EN: TranslationBundle = {
   showingLabel: 'Showing',
   samplesWord: 'samples',
   homeVisitSampleNote: 'We bring these cloth books to your home visit',
-  shopVisitSampleNote: 'Available to touch at Dandaiya Bazaar, Sharma Market, Lucknow',
+  shopVisitSampleNote: 'Available to touch at Dandaiya Bazaar, Lucknow',
   requestSampleBtn: 'Add Sample',
   sampleAddedBtn: 'Sample Added',
   customizeStyleBtn: 'Design With This',

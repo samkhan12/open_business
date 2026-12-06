@@ -308,7 +308,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 font-semibold text-[#141916]">
             <MapPin className="h-3.5 w-3.5 text-[#1B271F]" />
-            <span>Idrisian Bros · Dandaiya Bazaar, Sharma Market, Lucknow</span>
+            <span>Idrisian Bros · Krishna Complex, Dandaiya Bazaar, Lucknow</span>
           </div>
           <a
             href={buildGoogleMapsPinUrl(LUCKNOW_SHOP_COORDS)}
@@ -329,7 +329,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
               position: LUCKNOW_SHOP_COORDS,
               color: '#1B271F',
               title: STORE_CONTACT.name,
-              popup: '<b>Idrisian Bros</b><br/>Dandaiya Bazaar, Sharma Market, Lucknow 226021',
+              popup: '<b>Idrisian Bros</b><br/>Krishna Complex, Dandaiya Bazaar, Lucknow 226024',
             },
           ]}
         />
