@@ -31,3 +31,4 @@ grep -E "AndroidRuntime|FATAL|idrisianbros|ActivityTaskManager.*(Displayed|START
 grep -n -A40 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | head -120 > "$OUT/crash.txt"
 exit 0
 # retest 1796570585
+# retest 1796570897
