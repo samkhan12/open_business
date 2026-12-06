@@ -215,6 +215,38 @@ async function overLimit(request) {
   }
 }
 
+const FALLBACK_MODELS = ["gemini-3.7-flash", "gemini-3.5-flash"];
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Calls Gemini. Retries once on temporary errors (busy / rate limited), then tries backup models.
+async function callGemini(env, models, payload, state) {
+  const order = [state.model, ...models.filter((m) => m !== state.model)];
+  let last;
+  for (const model of order) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const body = { ...payload, generationConfig: { ...payload.generationConfig } };
+      if (/^gemini-[3-9]/.test(model)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
+      else delete body.generationConfig.thinkingConfig;
+      const res = await fetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        state.model = model;
+        return { ok: true, data: await res.json() };
+      }
+      last = { ok: false, status: res.status, text: (await res.text()).slice(0, 500) };
+      console.error("Gemini error", model, res.status, last.text);
+      if (res.status === 404) break;
+      if (!RETRYABLE.has(res.status)) return last;
+      if (attempt === 0) await sleep(800);
+    }
+  }
+  return last;
+}
+
 export async function handleAssistant(request, env, h) {
   const { json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, normalizeGender, genderLabel, cleanStr } = h;
 
@@ -551,28 +583,35 @@ Rules:
   }
   contents.push({ role: "user", parts: [{ text: message }] });
 
-  const model = String(env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const primary = String(env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+  const models = [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)];
+  const state = { model: primary };
   const generationConfig = { maxOutputTokens: 1024 };
-  if (/^gemini-[3-9]/.test(model)) generationConfig.thinkingConfig = { thinkingLevel: "low" };
 
   try {
     let reply = "";
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const res = await fetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({
+      const result = await callGemini(
+        env,
+        models,
+        {
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
           tools: [{ functionDeclarations: TOOLS }],
           generationConfig,
-        }),
-      });
-      if (!res.ok) {
-        console.error("Gemini error", res.status, (await res.text()).slice(0, 500));
-        return fail(`The assistant is unavailable right now. Please contact us at ${contact}.`, 502);
+        },
+        state,
+      );
+      if (!result.ok) {
+        const busy = RETRYABLE.has(result.status);
+        return fail(
+          busy
+            ? `The assistant is very busy right now. Please try again in a minute, or contact us at ${contact}.`
+            : `The assistant is unavailable right now. Please contact us at ${contact}.`,
+          502,
+        );
       }
-      const data = await res.json();
+      const data = result.data;
       const content = data.candidates?.[0]?.content;
       const parts = content?.parts || [];
       const calls = parts.filter((p) => p.functionCall);
