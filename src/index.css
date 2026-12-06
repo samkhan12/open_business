@@ -136,3 +136,39 @@
   }
 }
 
+
+/* ---- Animated stats ("magic" count-up) ---- */
+@keyframes stat-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes stat-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes stat-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+@keyframes stat-glow {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50% { opacity: 0.6; transform: scale(1.1); }
+}
+.stat-item { opacity: 0; }
+.stat-item.is-visible { animation: stat-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.stat-number {
+  background: linear-gradient(100deg, #F5F3F0 0%, #E5C99B 25%, #C5A572 50%, #E5C99B 75%, #F5F3F0 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: stat-shimmer 5s linear infinite;
+}
+.stat-glow { animation: stat-glow 3.2s ease-in-out infinite; }
+.stat-spark { animation: stat-twinkle 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-item { opacity: 1; animation: none !important; }
+  .stat-number, .stat-glow, .stat-spark { animation: none !important; }
+  .stat-number { color: #E5C99B; background: none; }
+}

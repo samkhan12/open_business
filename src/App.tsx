@@ -7,7 +7,7 @@ import { buildGoogleMapsPinUrl, MapsRootProvider } from './components/LocationMa
 import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
-import { StatsBand } from './components/StatsBand';
+import { ImambaraBanner } from './components/ImambaraBanner';
 import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
 import { FABRIC_CATALOG, GARMENT_TEMPLATES, LUCKNOW_SHOP_COORDS } from './data/catalog';
@@ -789,6 +789,9 @@ export function App() {
           </div>
         </section>
 
+        {/* Imambara artwork, directly above the 01. Design & Custom Stitching Studio section */}
+        <ImambaraBanner />
+
         {/* Section 1: Bespoke Tailoring Process (Step 1 -> Step 5) */}
         <TailoringStudio
           lang={lang}
@@ -814,9 +817,6 @@ export function App() {
           onTailorWithFabric={handleTailorWithFabric}
           onCustomizeCategory={handleCustomizeCategory}
         />
-
-        {/* Trust numbers band, just above the booking appointment form */}
-        <StatsBand />
 
         {/* Section 3: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
         {loadingState ? (
