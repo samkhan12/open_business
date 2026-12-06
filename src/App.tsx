@@ -7,6 +7,7 @@ import { buildGoogleMapsPinUrl, MapsRootProvider } from './components/LocationMa
 import { OwnerCredentialModal } from './components/OwnerCredentialManager';
 import { QueryAssistant } from './components/QueryAssistant';
 import { SocialIcons } from './components/SocialIcons';
+import { ImambaraBanner } from './components/ImambaraBanner';
 import { StatsBand } from './components/StatsBand';
 import { TypingTagline } from './components/TypingTagline';
 import { type AssistantStudioPreset, TailoringStudio } from './components/TailoringStudio';
@@ -788,6 +789,9 @@ export function App() {
             </div>
           </div>
         </section>
+
+        {/* Imambara artwork, directly above the 01. Design & Custom Stitching Studio section */}
+        <ImambaraBanner />
 
         {/* Section 1: Bespoke Tailoring Process (Step 1 -> Step 5) */}
         <TailoringStudio
