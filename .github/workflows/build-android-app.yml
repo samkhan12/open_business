@@ -61,6 +61,7 @@ jobs:
 
       - name: Prepare Android SDK and Bubblewrap
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
           npm install -g @bubblewrap/cli
           mkdir -p "$HOME/.bubblewrap"
           cat > "$HOME/.bubblewrap/config.json" <<EOF
@@ -72,6 +73,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
           mkdir -p twa-build
           cp twa-manifest.json twa-build/twa-manifest.json
           cd twa-build
@@ -95,3 +97,18 @@ jobs:
           FILES="idrisian-bros.apk"
           [ -f idrisian-bros.aab ] && FILES="$FILES idrisian-bros.aab"
           gh release create "$TAG" $FILES --title "Idrisian Bros Android app $TAG" --notes "Android app built from https://my.idrisian-brothers.workers.dev/" --latest
+
+      - name: Save build log for debugging
+        if: failure()
+        run: |
+          [ -f build.log ] || echo "no build log was produced before the failure" > build.log
+          sed -i "s/${BUBBLEWRAP_KEYSTORE_PASSWORD}/[redacted]/g" build.log || true
+          cp build.log /tmp/android-build.log
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q --orphan android-build-log
+          git rm -rf -q . || true
+          cp /tmp/android-build.log android-build.log
+          git add android-build.log
+          git commit -q -m "Android build log from run ${GITHUB_RUN_NUMBER}"
+          git push -q -f origin android-build-log
