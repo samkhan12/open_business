@@ -529,7 +529,7 @@ export function App() {
             href="#top"
             className="font-display text-2xl font-semibold tracking-tight text-[#F5F3F0] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
           >
-            Idrisian Bros
+            Idrisian <span className="text-[#C5A572]">Bros</span>
           </a>
 
           {/* Zone 2: 5 concise single-line text links with champagne underline */}
@@ -870,7 +870,9 @@ export function App() {
           <div className="flex flex-col justify-between gap-6 text-xs text-[#F5F3F0]/75 lg:flex-row lg:items-center">
             <div className="space-y-1.5">
               <div>
-                <span className="font-display text-lg font-semibold text-[#F5F3F0]">Idrisian Bros</span>
+                <span className="font-display text-lg font-semibold text-[#F5F3F0]">
+                  Idrisian <span className="text-[#C5A572]">Bros</span>
+                </span>
                 <span className="mx-2 text-[#C5A572]" aria-hidden="true">
                   ·
                 </span>
