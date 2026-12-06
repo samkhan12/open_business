@@ -89,6 +89,9 @@ jobs:
           # bump the version code on every run so updates install over older versions
           node -e "const f='twa-manifest.json';const m=require('./'+f);m.appVersionCode=Number(process.env.GITHUB_RUN_NUMBER);m.appVersion='1.0.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(m,null,2))"
           bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
+          # R8 code shrinking renames androidbrowserhelper classes and crashes the app on launch
+          sed -i "s/minifyEnabled true/minifyEnabled false/" app/build.gradle
+          grep -n "minifyEnabled" app/build.gradle
           bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
           cp app-release-signed.apk ../idrisian-bros.apk
           cp app-release-bundle.aab ../idrisian-bros.aab || true
