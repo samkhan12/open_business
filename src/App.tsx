@@ -29,6 +29,9 @@ import type {
   TailoringCartItem,
 } from './types/atelier';
 
+const LUCKNOW_SHOP_DIRECTIONS_URL =
+  'https://www.google.com/maps/dir/26.9336656,80.970006/Krishna+Complex,+Dandiya+Bazar,+Aliganj,+Lucknow,+Uttar+Pradesh+226021/@26.9097123,80.9439916,14z/data=!3m1!4b1!4m10!4m9!1m1!4e1!1m5!1m1!1s0x399957d84ad969cb:0xf5470500c240884f!2m2!1d80.9554806!2d26.8862026!3e0?entry=ttu&g_ep=EgoyMDI2MTIwMi4wIKXMDSoASAFQAw%3D%3D';
+
 export function App() {
   const [lang, setLang] = useState<LanguageCode>(() => {
     try {
@@ -788,7 +791,7 @@ export function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setServiceMode('offline-centre')}
+                        onClick={handleVisitShopLucknow}
                         className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                           serviceMode === 'offline-centre'
                             ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F] shadow-xs'
@@ -804,11 +807,9 @@ export function App() {
                         {serviceMode === 'online-home' ? t.homeVisitDesc : t.shopVisitDesc}
                       </span>
                       <a
-                        href="#appointments-desk"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleVisitShopLucknow();
-                        }}
+                        href={LUCKNOW_SHOP_DIRECTIONS_URL}
+                        target="_blank"
+                        rel="noreferrer"
                         className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-[#E5C99B] underline decoration-[#C5A572]/60 underline-offset-2 hover:text-white"
                       >
                         <MapPin className="h-3.5 w-3.5 shrink-0" />

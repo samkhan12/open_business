@@ -63,6 +63,40 @@ const ModeBadge: React.FC<{ mode: ServiceMode }> = ({ mode }) =>
 const modeBarClass = (mode: ServiceMode) =>
   mode === 'online-home' ? 'shadow-[inset_4px_0_0_#C5A572]' : 'shadow-[inset_4px_0_0_#2F6B4F]';
 
+const ORDER_STAGE_TONES: Record<OrderStatus, string> = {
+  Confirmed: 'border-blue-200 bg-blue-50 text-blue-800',
+  'In-House Measurement Scheduled': 'border-amber-200 bg-amber-50 text-amber-800',
+  'Centre Measurement Logged': 'border-cyan-200 bg-cyan-50 text-cyan-800',
+  'Cutting & Stitching': 'border-violet-200 bg-violet-50 text-violet-800',
+  'Final Fitting': 'border-purple-200 bg-purple-50 text-purple-800',
+  Ready: 'border-indigo-200 bg-indigo-50 text-indigo-800',
+  Delivered: 'border-emerald-300 bg-emerald-100 text-emerald-900',
+};
+
+const ORDER_ROW_TONES: Record<OrderStatus, string> = {
+  Confirmed: 'bg-blue-50/70 hover:bg-blue-100/80',
+  'In-House Measurement Scheduled': 'bg-amber-50/70 hover:bg-amber-100/80',
+  'Centre Measurement Logged': 'bg-cyan-50/70 hover:bg-cyan-100/80',
+  'Cutting & Stitching': 'bg-violet-50/70 hover:bg-violet-100/80',
+  'Final Fitting': 'bg-purple-50/70 hover:bg-purple-100/80',
+  Ready: 'bg-indigo-50/70 hover:bg-indigo-100/80',
+  Delivered: 'bg-emerald-100 hover:bg-emerald-200',
+};
+
+const APPOINTMENT_STAGE_TONES: Record<AppointmentBooking['status'], string> = {
+  Scheduled: 'border-amber-200 bg-amber-50 text-amber-800',
+  Measured: 'border-sky-200 bg-sky-50 text-sky-800',
+  Completed: 'border-blue-200 bg-blue-50 text-blue-800',
+  Cancelled: 'border-rose-200 bg-rose-50 text-rose-800',
+};
+
+const APPOINTMENT_ROW_TONES: Record<AppointmentBooking['status'], string> = {
+  Scheduled: 'bg-amber-50/70 hover:bg-amber-100/80',
+  Measured: 'bg-sky-50/70 hover:bg-sky-100/80',
+  Completed: 'bg-blue-100 hover:bg-blue-200',
+  Cancelled: 'bg-rose-50/70 hover:bg-rose-100/80',
+};
+
 export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
   lang,
   serviceMode,
@@ -595,8 +629,12 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       key={f}
                       type="button"
                       onClick={() => setOrderFilter(f)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                        orderFilter === f ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A] hover:text-[#141916]'
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity ${
+                        f === 'all'
+                          ? orderFilter === f
+                            ? 'border-[#CEC7BA] bg-white text-[#141916] shadow-xs'
+                            : 'border-transparent text-[#59605A] hover:text-[#141916]'
+                          : `${ORDER_STAGE_TONES[f]} ${orderFilter === f ? 'shadow-xs ring-1 ring-inset ring-current' : 'opacity-80 hover:opacity-100'}`
                       }`}
                     >
                       {f === 'all' ? 'All' : f}{' '}
@@ -632,7 +670,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       </tr>
                     )}
                     {visibleOrders.map((ord) => (
-                      <tr key={ord.id}>
+                      <tr key={ord.id} className={ORDER_ROW_TONES[ord.status]}>
                         <td
                           className={`font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141916] ${modeBarClass(ord.mode)}`}
                         >
@@ -749,7 +787,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                             aria-label={`Status for ${ord.orderNumber}`}
                             value={ord.status}
                             onChange={(e) => onUpdateOrderStatus(ord.id, e.target.value as OrderStatus)}
-                            className="h-8 rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-2 text-xs font-medium text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                            className={`h-8 rounded-md border px-2 text-xs font-medium transition-colors focus:outline-none ${ORDER_STAGE_TONES[ord.status]}`}
                           >
                             {ORDER_STATUSES.map((st) => (
                               <option key={st} value={st}>
@@ -777,8 +815,12 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                       key={f}
                       type="button"
                       onClick={() => setApptFilter(f)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                        apptFilter === f ? 'bg-white text-[#141916] shadow-xs' : 'text-[#59605A]'
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-opacity ${
+                        f === 'all'
+                          ? apptFilter === f
+                            ? 'border-[#CEC7BA] bg-white text-[#141916] shadow-xs'
+                            : 'border-transparent text-[#59605A]'
+                          : `${APPOINTMENT_STAGE_TONES[f]} ${apptFilter === f ? 'shadow-xs ring-1 ring-inset ring-current' : 'opacity-80 hover:opacity-100'}`
                       }`}
                     >
                       {f === 'all' ? 'All' : f}
@@ -803,7 +845,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                     {appointments
                       .filter((a) => apptFilter === 'all' || a.status === apptFilter)
                       .map((appt) => (
-                        <tr key={appt.id}>
+                        <tr key={appt.id} className={APPOINTMENT_ROW_TONES[appt.status]}>
                           <td
                             className={`font-mono-tabular whitespace-nowrap px-4 py-3.5 font-semibold text-[#141916] ${modeBarClass(appt.mode)}`}
                           >
@@ -865,7 +907,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                                   e.target.value as AppointmentBooking['status']
                                 )
                               }
-                              className="h-8 rounded-md border border-[#CEC7BA] bg-[#F5F3F0] px-2 text-xs font-medium text-[#141916] focus:border-[#1B271F] focus:outline-none"
+                              className={`h-8 rounded-md border px-2 text-xs font-medium transition-colors focus:outline-none ${APPOINTMENT_STAGE_TONES[appt.status]}`}
                             >
                               {(['Scheduled', 'Measured', 'Completed', 'Cancelled'] as const).map((st) => (
                                 <option key={st} value={st}>
