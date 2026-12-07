@@ -1,0 +1,8 @@
+{
+  "name": "Sartoria & Loom",
+  "description": "Bespoke cloth house and dual-mode tailoring studio for suiting, shirting, suit lengths, and custom menswear and womenswear tailoring online and in-centre.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

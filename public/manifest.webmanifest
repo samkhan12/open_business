@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Idrisian Bros — Bespoke Tailor & Cloth House",
+  "short_name": "Idrisian Bros",
+  "description": "Bespoke suiting, shirting and custom tailoring in Lucknow. Book measurements, order cloth and track your tailoring.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F5F3F0",
+  "theme_color": "#1B271F",
+  "lang": "en-IN",
+  "categories": ["shopping", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Book a visit", "url": "/#appointments-desk" },
+    { "name": "Tailoring studio", "url": "/#tailoring-studio" }
+  ]
+}
