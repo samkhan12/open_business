@@ -44,3 +44,9 @@ jobs:
 
       - name: Validate D1 migrations locally
         run: npx wrangler d1 migrations apply idrisian-atelier --local
+
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v2
+
+      - name: Run Selenium UI smoke test
+        run: npm run test:ui
