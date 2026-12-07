@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Globe, Home, MapPin, Menu, ShoppingBag, X } from 'lucide-react';
 import { AppointmentsAndDesk } from './components/AppointmentsAndDesk';
 import { BagDrawer } from './components/BagDrawer';
@@ -64,6 +64,7 @@ export function App() {
   const [appointments, setAppointments] = useState<AppointmentBooking[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingState, setLoadingState] = useState(true);
+  const atelierRevisionRef = useRef('');
 
   // Owner session token stored strictly in React memory (never localStorage/sessionStorage)
   const [ownerToken, setOwnerToken] = useState<string | null>(null);
@@ -122,6 +123,7 @@ export function App() {
         });
         if (!res.ok) return;
         const data = (await res.json()) as AtelierStatePayload;
+        atelierRevisionRef.current = data.revision || '';
         setProfiles(data.profiles || []);
         setAppointments(data.appointments || []);
         setOrders(data.orders || []);
@@ -136,6 +138,32 @@ export function App() {
     fetchAuthStatus();
     fetchAtelierState();
   }, [fetchAuthStatus, fetchAtelierState]);
+
+  useEffect(() => {
+    if (!ownerToken) return;
+    const refreshVisibleOwnerLedger = async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch('/api/state/revision', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${ownerToken}` },
+        });
+        if (!response.ok) return;
+        const latest = (await response.json()) as { revision?: string };
+        if (latest.revision && latest.revision !== atelierRevisionRef.current) {
+          await fetchAtelierState(ownerToken);
+        }
+      } catch {
+        // The next interval will retry if the connection is temporarily unavailable.
+      }
+    };
+    const interval = window.setInterval(refreshVisibleOwnerLedger, 15_000);
+    document.addEventListener('visibilitychange', refreshVisibleOwnerLedger);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshVisibleOwnerLedger);
+    };
+  }, [ownerToken, fetchAtelierState]);
 
   const handleOwnerLogin = async (email: string, password: string) => {
     const res = await fetch('/api/auth/login', {

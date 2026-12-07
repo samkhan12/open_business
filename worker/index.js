@@ -1,8 +1,8 @@
 // Idrisian Bros — Cloudflare Worker backend.
-// Replaces the local Express server for production: owner login, saved orders,
-// appointments and measurement profiles (Cloudflare KV), plus emails via Resend (HTTPS).
+// Replaces the local Express server for production: owner login and measurement profiles in KV,
+// orders and appointments in D1, plus emails via Resend (HTTPS).
 //
-// Bindings / secrets:  ATELIER (KV)  ·  RESEND_API_KEY  ·  ORDER_TO  ·  OWNER_PASSCODE (recommended)
+// Bindings / secrets:  ATELIER (KV)  ·  ATELIER_DB (D1)  ·  RESEND_API_KEY  ·  ORDER_TO  ·  OWNER_PASSCODE (recommended)
 // Optional: MAIL_FROM
 // AI assistant: GEMINI_API_KEY (secret)  ·  optional GEMINI_MODEL
 
@@ -69,11 +69,160 @@ const kvGet = async (env, key, fallback) => {
   try { return JSON.parse(raw); } catch { return fallback; }
 };
 const kvPut = (env, key, value, opts) => env.ATELIER.put(key, JSON.stringify(value), opts);
-const readStore = async (env) => ({
-  profiles: await kvGet(env, "profiles", []),
-  appointments: await kvGet(env, "appointments", []),
-  orders: await kvGet(env, "orders", []),
-});
+const D1_TABLES = { appointments: "appointments", orders: "orders" };
+const d1Has = (env) => Boolean(env.ATELIER_DB);
+const hasStorage = (env) => Boolean(env.ATELIER || env.ATELIER_DB);
+const legacyImportKey = "kv-orders-appointments-v1";
+const mediaKey = (kind, id, itemId = "item") => `d1-media:${kind}:${id}:${itemId}`;
+
+const d1StatementFor = (env, kind, record) => {
+  const createdAt = String(record.createdAt || "");
+  const updatedAt = `${Date.now().toString().padStart(13, "0")}-${randomHex(4)}`;
+  return env.ATELIER_DB.prepare(
+    `INSERT INTO ${D1_TABLES[kind]} (id, created_at, updated_at, status, reference, client_name, phone, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET created_at=excluded.created_at, updated_at=excluded.updated_at,
+       status=excluded.status, reference=excluded.reference, client_name=excluded.client_name,
+       phone=excluded.phone, payload=excluded.payload`
+  ).bind(
+    String(record.id), createdAt, updatedAt, String(record.status || ""),
+    String(record.orderNumber || record.bookingRef || ""), String(record.clientName || ""),
+    String(record.phone || ""), JSON.stringify(record),
+  );
+};
+
+const splitOrderMedia = (record) => {
+  if (!Array.isArray(record.items)) return { record, media: null };
+  const copy = structuredClone(record);
+  const assets = {};
+  copy.items.forEach((item, index) => {
+    if (!item || typeof item !== "object") return;
+    const sketchDataUrl = item.sketchDataUrl;
+    const referencePhotoDataUrl = item.referencePhotoDataUrl;
+    if (sketchDataUrl || referencePhotoDataUrl) {
+      assets[item.id || String(index)] = { sketchDataUrl, referencePhotoDataUrl };
+      delete item.sketchDataUrl;
+      delete item.referencePhotoDataUrl;
+    }
+  });
+  return { record: copy, media: Object.keys(assets).length ? assets : null };
+};
+
+const hydrateOrderMedia = async (env, order) => {
+  if (!env.ATELIER || !Array.isArray(order.items)) return order;
+  return {
+    ...order,
+    items: await Promise.all(order.items.map(async (item, index) => {
+      const assets = await kvGet(env, mediaKey("orders", order.id, item.id || String(index)), null);
+      return { ...item, ...(assets || {}) };
+    })),
+  };
+};
+
+const saveOrderMedia = async (env, id, media) => {
+  if (!env.ATELIER || !media) return;
+  await Promise.all(Object.entries(media).map(([itemId, assets]) =>
+    kvPut(env, mediaKey("orders", id, itemId), assets)
+  ));
+};
+
+const ensureD1Seeded = async (env) => {
+  if (!env.ATELIER_DB) return;
+  const marker = await env.ATELIER_DB.prepare("SELECT value FROM atelier_meta WHERE key = ?")
+    .bind(legacyImportKey).first();
+  if (marker) return;
+
+  const legacy = env.ATELIER
+    ? await Promise.all([kvGet(env, "appointments", []), kvGet(env, "orders", [])])
+    : [[], []];
+  for (const [kind, records] of [["appointments", legacy[0]], ["orders", legacy[1]]]) {
+    const statements = [];
+    for (const record of records) {
+      if (!record?.id) continue;
+      const prepared = kind === "orders" ? splitOrderMedia(record) : { record, media: null };
+      if (kind === "orders") await saveOrderMedia(env, record.id, prepared.media);
+      statements.push(d1StatementFor(env, kind, prepared.record));
+    }
+    for (let offset = 0; offset < statements.length; offset += 100) {
+      await env.ATELIER_DB.batch(statements.slice(offset, offset + 100));
+    }
+  }
+  await env.ATELIER_DB.prepare("INSERT OR IGNORE INTO atelier_meta (key, value) VALUES (?, ?)")
+    .bind(legacyImportKey, new Date().toISOString()).run();
+};
+
+const readCollection = async (env, kind) => {
+  if (!D1_TABLES[kind] || !env.ATELIER_DB) return kvGet(env, kind, []);
+  await ensureD1Seeded(env);
+  const result = await env.ATELIER_DB.prepare(
+    `SELECT payload FROM ${D1_TABLES[kind]} ORDER BY created_at DESC, id DESC`
+  ).all();
+  const records = (result.results || []).map((row) => {
+    try { return JSON.parse(row.payload); } catch { return null; }
+  }).filter(Boolean);
+  return kind === "orders" ? Promise.all(records.map((order) => hydrateOrderMedia(env, order))) : records;
+};
+
+const readStoreRevision = async (env) => {
+  if (env.ATELIER_DB) {
+    await ensureD1Seeded(env);
+    const result = await env.ATELIER_DB.prepare(
+      "SELECT COUNT(*) AS count, MAX(updated_at) AS latest FROM orders UNION ALL SELECT COUNT(*) AS count, MAX(updated_at) AS latest FROM appointments"
+    ).all();
+    return (result.results || []).map((row) => `${row.count}:${row.latest || ""}`).join("|");
+  }
+  const [orders, appointments] = await Promise.all([
+    kvGet(env, "orders", []), kvGet(env, "appointments", []),
+  ]);
+  const latestOf = (records) => records.reduce((latest, record) => {
+    const value = record.updatedAt || record.createdAt || "";
+    return value > latest ? value : latest;
+  }, "");
+  return `${orders.length}:${latestOf(orders)}|${appointments.length}:${latestOf(appointments)}`;
+};
+
+const saveRecord = async (env, kind, record) => {
+  if (env.ATELIER_DB && D1_TABLES[kind]) {
+    await ensureD1Seeded(env);
+    const prepared = kind === "orders" ? splitOrderMedia(record) : { record, media: null };
+    if (kind === "orders") await saveOrderMedia(env, record.id, prepared.media);
+    await d1StatementFor(env, kind, prepared.record).run();
+    return;
+  }
+  if (!env.ATELIER || !record?.id) return;
+  const list = await kvGet(env, kind, []);
+  const index = list.findIndex((item) => item.id === record.id);
+  if (index >= 0) list[index] = record; else list.unshift(record);
+  await kvPut(env, kind, list);
+};
+
+const deleteRecord = async (env, kind, id) => {
+  if (env.ATELIER_DB && D1_TABLES[kind]) {
+    await ensureD1Seeded(env);
+    const existing = kind === "orders"
+      ? await env.ATELIER_DB.prepare(`SELECT payload FROM ${D1_TABLES[kind]} WHERE id = ?`).bind(id).first()
+      : null;
+    await env.ATELIER_DB.prepare(`DELETE FROM ${D1_TABLES[kind]} WHERE id = ?`).bind(id).run();
+    if (env.ATELIER && kind === "orders" && existing?.payload) {
+      const order = JSON.parse(existing.payload);
+      await Promise.all((order.items || []).map((item, index) =>
+        env.ATELIER.delete(mediaKey(kind, id, item.id || String(index)))
+      ));
+    }
+    return;
+  }
+  if (!env.ATELIER) return;
+  const list = await kvGet(env, kind, []);
+  await kvPut(env, kind, list.filter((record) => record.id !== id));
+};
+
+const readStore = async (env) => {
+  const [profiles, appointments, orders, revision] = await Promise.all([
+    kvGet(env, "profiles", []), readCollection(env, "appointments"),
+    readCollection(env, "orders"), readStoreRevision(env),
+  ]);
+  return { profiles, appointments, orders, revision };
+};
 
 // --------------------------------------------------------------- auth ----
 const readAuth = async (env) => {
@@ -469,14 +618,12 @@ async function createOrder(request, env) {
   });
 
   // Save to the ledger (the request still succeeds if storage is not set up).
-  if (env.ATELIER) {
-    const orders = await kvGet(env, "orders", []);
-    const appointments = await kvGet(env, "appointments", []);
-    orders.unshift(order);
+  if (hasStorage(env)) {
+    await saveRecord(env, "orders", order);
     for (const item of order.items) {
       if (item?.kind === "tailoring" && item.measurementMethod === "online-in-house" && item.visitDate) {
         const styles = [...Object.values(item.styleSelections || {}), ...(item.customStyleDetails || []).map((d) => `${d.category}: ${d.value}`)].join(", ");
-        appointments.unshift({
+        await saveRecord(env, "appointments", {
           id: `appt-${Date.now()}-${Math.floor(Math.random() * 999)}`,
           bookingRef: `HM-${Math.floor(1000 + Math.random() * 9000)}`,
           mode: "online-home",
@@ -496,8 +643,6 @@ async function createOrder(request, env) {
         });
       }
     }
-    await kvPut(env, "orders", orders);
-    await kvPut(env, "appointments", appointments);
   }
   return json({ order }, 201);
 }
@@ -531,11 +676,7 @@ async function createAppointment(request, env) {
     createdAt: new Date().toISOString(),
   };
   booking.emailDelivery = await sendMail(env, { ...appointmentEmail(booking), replyTo: booking.email });
-  if (env.ATELIER) {
-    const list = await kvGet(env, "appointments", []);
-    list.unshift(booking);
-    await kvPut(env, "appointments", list);
-  }
+  if (hasStorage(env)) await saveRecord(env, "appointments", booking);
   return json({ appointment: booking }, 201);
 }
 
@@ -560,7 +701,7 @@ function appointmentEmail(b) {
 async function api(path, request, env) {
   const method = request.method;
 
-  if (path === "/api/health") return json({ ok: true, storage: Boolean(env.ATELIER) });
+  if (path === "/api/health") return json({ ok: true, storage: hasStorage(env), database: d1Has(env) ? "d1" : env.ATELIER ? "kv" : "unavailable" });
 
   if (path === "/api/maps/reverse-geocode") {
     const input = method === "POST" ? await readBody(request) : Object.fromEntries(new URL(request.url).searchParams);
@@ -588,7 +729,7 @@ async function api(path, request, env) {
 
   if (path === "/api/assistant") {
     return handleAssistant(request, env, {
-      json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, normalizeGender, genderLabel, cleanStr,
+      json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, readCollection, saveRecord, normalizeGender, genderLabel, cleanStr,
     });
   }
 
@@ -603,6 +744,10 @@ async function api(path, request, env) {
     return json(authenticated
       ? { authenticated: true, ...store, counts }
       : { authenticated: false, profiles: [], appointments: [], orders: [], counts });
+  }
+
+  if (path === "/api/state/revision" && method === "GET") {
+    return json({ revision: await readStoreRevision(env) });
   }
 
   // Owner-only routes
@@ -647,13 +792,14 @@ async function api(path, request, env) {
     const [, kind, rawId, action] = m;
     const id = decodeURIComponent(rawId);
     const key = kind;
-    const list = await kvGet(env, key, []);
+    const list = kind === "profiles" ? await kvGet(env, key, []) : await readCollection(env, kind);
     const target = list.find((x) => x.id === id);
     const notFound = { profiles: "Measurement fit block not found.", appointments: "Appointment not found.", orders: "Order not found." }[kind];
 
     if (!action && method === "DELETE" && kind !== "orders") {
       if (!target) return fail(notFound, 404);
-      await kvPut(env, key, list.filter((x) => x.id !== id));
+      if (kind === "profiles") await kvPut(env, key, list.filter((x) => x.id !== id));
+      else await deleteRecord(env, kind, id);
       return json({ ok: true });
     }
     if (action === "status" && method === "PATCH" && kind !== "profiles") {
@@ -663,13 +809,14 @@ async function api(path, request, env) {
       }
       if (!target) return fail(notFound, 404);
       target.status = status;
-      await kvPut(env, key, list);
+      if (kind === "profiles") await kvPut(env, key, list);
+      else await saveRecord(env, kind, target);
       return json(kind === "orders" ? { order: target } : { appointment: target });
     }
     if (action === "resend-email" && method === "POST" && kind === "appointments") {
       if (!target) return fail(notFound, 404);
       target.emailDelivery = await sendMail(env, { ...appointmentEmail(target), replyTo: target.email });
-      await kvPut(env, key, list);
+      await saveRecord(env, kind, target);
       return json({ appointment: target });
     }
   }

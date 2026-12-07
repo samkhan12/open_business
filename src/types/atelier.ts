@@ -239,6 +239,7 @@ export interface AtelierStatePayload {
   profiles: MeasurementProfile[];
   appointments: AppointmentBooking[];
   orders: OrderRecord[];
+  revision?: string;
   authenticated?: boolean;
   counts?: {
     profiles: number;

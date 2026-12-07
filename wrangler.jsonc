@@ -21,6 +21,14 @@
 			"id": "503d1f9eeecc4c819a6d1f8bbb9e176d"
 		}
 	],
+	"d1_databases": [
+		{
+			"binding": "ATELIER_DB",
+			"database_name": "idrisian-atelier",
+			"database_id": "370dd6d1-ab05-42a0-ac69-25a4b6ab4bce",
+			"migrations_dir": "migrations"
+		}
+	],
 	// Keep variables added in the Cloudflare dashboard (such as OWNER_PASSCODE) when deploying.
 	"keep_vars": true
 }

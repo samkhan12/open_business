@@ -248,7 +248,7 @@ async function callGemini(env, models, payload, state) {
 }
 
 export async function handleAssistant(request, env, h) {
-  const { json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, normalizeGender, genderLabel, cleanStr } = h;
+  const { json, fail, readBody, isOwner, sendMail, simpleEmail, kvGet, kvPut, readCollection, saveRecord, normalizeGender, genderLabel, cleanStr } = h;
 
   if (request.method !== "POST") return fail("Method not allowed.", 405);
   if (!env.GEMINI_API_KEY) return fail("The AI assistant is not enabled on this site yet.", 503);
@@ -433,10 +433,8 @@ export async function handleAssistant(request, env, h) {
         subject: `Appointment ${booking.bookingRef} — ${booking.clientName} (${booking.preferredDate})`,
         html, text, replyTo: booking.email,
       });
-      if (env.ATELIER) {
-        const list = await kvGet(env, "appointments", []);
-        list.unshift(booking);
-        await kvPut(env, "appointments", list);
+      if (env.ATELIER || env.ATELIER_DB) {
+        await saveRecord(env, "appointments", booking);
         stateUpdated = true;
       }
       return {
@@ -526,10 +524,8 @@ export async function handleAssistant(request, env, h) {
         subject: `New Request ${order.orderNumber} — ${order.clientName} (via AI Assistant)`,
         html, text, replyTo: order.email,
       });
-      if (env.ATELIER) {
-        const list = await kvGet(env, "orders", []);
-        list.unshift(order);
-        await kvPut(env, "orders", list);
+      if (env.ATELIER || env.ATELIER_DB) {
+        await saveRecord(env, "orders", order);
         stateUpdated = true;
       }
       return { ok: true, orderNumber: order.orderNumber, status: order.status, emailDeliveryNote: order.emailDelivery.note };
@@ -537,12 +533,12 @@ export async function handleAssistant(request, env, h) {
 
     if (name === "lookup_store_records") {
       if (!owner) return ownerOnly("Order, booking and fit-block records");
-      if (!env.ATELIER) return { ok: false, error: "Storage is not set up yet." };
+      if (!env.ATELIER && !env.ATELIER_DB) return { ok: false, error: "Storage is not set up yet." };
       const q = lower(args.query).trim();
       if (!q) return { ok: false, error: "Please give a name, phone or reference." };
       const [appts, orders, profiles] = await Promise.all([
-        kvGet(env, "appointments", []),
-        kvGet(env, "orders", []),
+        readCollection(env, "appointments"),
+        readCollection(env, "orders"),
         kvGet(env, "profiles", []),
       ]);
       return {
