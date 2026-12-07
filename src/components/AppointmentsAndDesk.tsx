@@ -487,14 +487,14 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
 
               <section className="w-full rounded-xl border border-[#DCD6CC] bg-[#1B271F] p-6 text-[#F5EFE0]">
                 <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">The Idrisi legacy</h3>
-                <p className="mt-3 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
-                  The Idrisi are hereditary tailors. Stitching has been the family&apos;s calling since very old times, a skill passed from father to son, with every generation adding its own eye for fabric, fit and finish.
+                <p className="mt-2 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
+                  Mr. Meraj Ahmad shares that the Idrisi are hereditary tailors. Stitching has been the family&apos;s calling for generations, passed from father to son, with every generation adding its own eye for fabric, fit and finish.
                 </p>
-                <p className="mt-3 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
+                <p className="mt-2 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
                   In 1960 that tradition took the form of Idrisian Bros: a cloth shop and tailoring house, serving families with fine fabrics and garments stitched to the customer&apos;s own measurements.
                 </p>
-                <h3 className="mt-4 font-display text-2xl font-semibold text-[#D6A14C]">Leading into the future</h3>
-                <p className="mt-3 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
+                <h3 className="mt-3 font-display text-2xl font-semibold text-[#D6A14C]">Leading into the future</h3>
+                <p className="mt-2 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
                   Today the business is led by <strong className="font-semibold text-[#F5EFE0]">Mr. Meraj Ahmad</strong>, one of the sons of the family. He carries forward the same values his forefathers built the name on: honest cloth, careful measurement and a perfect fit, while bringing the shop to customers in new ways, including home measurement visits.
                 </p>
               </section>
