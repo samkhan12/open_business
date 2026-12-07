@@ -284,10 +284,10 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
         </div>
 
         {activeTab === 'book' ? (
-          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="mt-8 grid grid-cols-1 gap-8">
             <form
               onSubmit={handleBookingSubmit}
-              className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 lg:col-span-7 space-y-5"
+              className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 space-y-5"
             >
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -485,7 +485,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
             </form>
 
             {/* Right: Offline Atelier Centre Info (Lucknow) */}
-            <div className="space-y-4 lg:col-span-5">
+            <div className="space-y-4">
               <div className="overflow-hidden rounded-xl border border-[#DCD6CC] bg-white">
                 <div className="aspect-[16/9] w-full overflow-hidden bg-[#161412]">
                   <img
