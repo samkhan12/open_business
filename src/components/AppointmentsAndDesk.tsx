@@ -285,10 +285,11 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
 
         {activeTab === 'book' ? (
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <form
-              onSubmit={handleBookingSubmit}
-              className="self-start rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 lg:col-span-7 space-y-5"
-            >
+            <div className="flex flex-col gap-4 lg:col-span-7">
+              <form
+                onSubmit={handleBookingSubmit}
+                className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 space-y-5"
+              >
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -482,7 +483,32 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
                   </div>
                 </div>
               )}
-            </form>
+              </form>
+
+              <section className="flex-1 rounded-xl border border-[#DCD6CC] bg-[#1B271F] p-6 text-[#F5EFE0]">
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">The Idrisi legacy</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
+                      The Idrisi are hereditary tailors. Stitching has been the family&apos;s calling since very old times, a skill passed from father to son, with every generation adding its own eye for fabric, fit and finish.
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
+                      In 1960 that tradition took the form of Idrisian Bros: a cloth shop and tailoring house, serving families with fine fabrics and garments stitched to the customer&apos;s own measurements.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-[#F5EFE0]/15 pt-4">
+                    <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">Leading into the future</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
+                      Today the business is led by <strong className="font-semibold text-[#F5EFE0]">Mr. Meraj Ahmad</strong>, one of the sons of the family. He carries forward the same values his forefathers built the name on: honest cloth, careful measurement and a perfect fit, while bringing the shop to customers in new ways, including home measurement visits.
+                    </p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
+                      From suiting and shirting to festive wear for men, women and kids, we still cut every piece the way our family always has: for you, and only you.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
 
             {/* Right: Offline Atelier Centre Info (Lucknow) */}
             <div className="space-y-4 lg:col-span-5">
