@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Idrisian Bros — generations of tailoring</title>
+  <desc id="desc">An animated measuring tape crosses a dark green atelier banner with gold thread and a moving needle point.</desc>
+  <rect width="1200" height="360" rx="24" fill="#1b271f"/>
+  <path d="M0 282 C220 230 338 335 565 279 S927 231 1200 285 V360 H0Z" fill="#202f25"/>
+  <path d="M0 283 C220 231 338 336 565 280 S927 232 1200 286" fill="none" stroke="#c5a572" stroke-opacity=".22" stroke-width="1"/>
+  <g fill="#e6d8bf" opacity=".55">
+    <circle cx="100" cy="70" r="1.5"/><circle cx="184" cy="102" r="1"/>
+    <circle cx="1070" cy="75" r="1.5"/><circle cx="1009" cy="120" r="1"/>
+    <circle cx="1126" cy="165" r="1"/><circle cx="75" cy="194" r="1"/>
+  </g>
+  <g transform="translate(600 44)" fill="none" stroke="#c5a572" stroke-width="1.5" opacity=".9">
+    <path d="M-28 0h56M0-28v56" opacity=".45"/>
+    <circle r="20" stroke-dasharray="2 5"/>
+    <circle r="5" fill="#c5a572" stroke="none">
+      <animate attributeName="r" values="4;6;4" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values=".65;1;.65" dur="3s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <text x="600" y="132" text-anchor="middle" fill="#e5c99b" font-family="Georgia, 'Times New Roman', serif" font-size="17" letter-spacing="5">LUCKNOW · EST. 1960</text>
+  <text x="600" y="196" text-anchor="middle" fill="#f5f3f0" font-family="Georgia, 'Times New Roman', serif" font-size="48" font-weight="600" letter-spacing="1.2">IDRISIAN BROS</text>
+  <text x="600" y="230" text-anchor="middle" fill="#d5d3cc" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="3">CLOTH · CRAFT · CUSTOM TAILORING</text>
+  <path d="M214 282 C330 250 394 304 512 282 S696 257 814 282 S999 301 1088 272" fill="none" stroke="#d6ad63" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 9" opacity=".85">
+    <animate attributeName="stroke-dashoffset" from="0" to="-56" dur="4s" repeatCount="indefinite"/>
+  </path>
+  <circle r="5" fill="#f5d18a">
+    <animateMotion dur="8s" repeatCount="indefinite" path="M214 282 C330 250 394 304 512 282 S696 257 814 282 S999 301 1088 272"/>
+  </circle>
+  <path d="M1095 267l12 5-10 9 1-7-6-4z" fill="#f5d18a" opacity=".9"/>
+  <text x="600" y="328" text-anchor="middle" fill="#e4ddd0" font-family="Arial, Helvetica, sans-serif" font-size="13" letter-spacing="2">A FAMILY OF TAILORS, GENERATION AFTER GENERATION</text>
+</svg>
