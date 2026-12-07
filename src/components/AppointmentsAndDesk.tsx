@@ -486,27 +486,10 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
               </form>
 
               <section className="flex-1 rounded-xl border border-[#DCD6CC] bg-[#1B271F] p-6 text-[#F5EFE0]">
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">The Idrisi legacy</h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
-                      The Idrisi are hereditary tailors. Stitching has been the family&apos;s calling since very old times, a skill passed from father to son, with every generation adding its own eye for fabric, fit and finish.
-                    </p>
-                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
-                      In 1960 that tradition took the form of Idrisian Bros: a cloth shop and tailoring house, serving families with fine fabrics and garments stitched to the customer&apos;s own measurements.
-                    </p>
-                  </div>
-
-                  <div className="border-t border-[#F5EFE0]/15 pt-4">
-                    <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">Leading into the future</h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
-                      Today the business is led by <strong className="font-semibold text-[#F5EFE0]">Mr. Meraj Ahmad</strong>, one of the sons of the family. He carries forward the same values his forefathers built the name on: honest cloth, careful measurement and a perfect fit, while bringing the shop to customers in new ways, including home measurement visits.
-                    </p>
-                    <p className="mt-3 text-sm leading-relaxed text-[#F5EFE0]/90">
-                      From suiting and shirting to festive wear for men, women and kids, we still cut every piece the way our family always has: for you, and only you.
-                    </p>
-                  </div>
-                </div>
+                <h3 className="font-display text-2xl font-semibold text-[#D6A14C]">The Idrisi legacy</h3>
+                <p className="mt-3 font-display text-sm leading-relaxed text-[#F5EFE0]/90">
+                  Mr. Meraj Ahmad shares the story of Idrisian Bros, a family of hereditary tailors whose craft has passed from father to son for generations. Founded in 1960, the shop carries that legacy forward with fine fabrics, careful measurements and custom tailoring for men, women and children, including home visits.
+                </p>
               </section>
             </div>
 
