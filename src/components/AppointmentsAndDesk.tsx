@@ -287,7 +287,7 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
             <form
               onSubmit={handleBookingSubmit}
-              className="rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 lg:col-span-7 space-y-3"
+              className="self-start rounded-xl border border-[#DCD6CC] bg-[#F5F3F0] p-6 lg:col-span-7 space-y-5"
             >
               <div className="grid grid-cols-2 gap-3">
                 <button
