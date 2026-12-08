@@ -41,6 +41,7 @@ import type {
   TailoringCartItem,
 } from '../types/atelier';
 import { FabricImage, SwatchSquare } from './FabricArtwork';
+import { GarmentArtwork } from './GarmentArtwork';
 import { buildGoogleMapsPinUrl, LocationMapPicker, requestShopVisit } from './LocationMapPicker';
 import { SketchAndPhotoPicker } from './SketchAndPhotoPicker';
 
@@ -98,6 +99,7 @@ interface TailoringStudioProps {
   preselectedProfile: MeasurementProfile | null;
   assistantPreset?: AssistantStudioPreset | null;
   showAllStamp?: number;
+  homeVisitStamp?: number;
   resumeRequest?: StudioResumeRequest | null;
   profiles: MeasurementProfile[];
   onAddTailoringToCart: (item: TailoringCartItem) => void;
@@ -148,6 +150,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   preselectedProfile,
   assistantPreset,
   showAllStamp = 0,
+  homeVisitStamp = 0,
   resumeRequest = null,
   profiles,
   onAddTailoringToCart,
@@ -171,7 +174,22 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   // true when the visitor arrived from a "Design for Men / Women / Kids / Design With This" button:
   // Step 1 then shows only that one outfit until they ask to see everything.
   const [focusedOnly, setFocusedOnly] = useState(false);
-  const visibleGarments = focusedOnly ? [selectedGarment] : genderGarments;
+  const [garmentOccasion, setGarmentOccasion] = useState('All');
+  const occasionFilters = ['All', 'Wedding', 'Festive', 'Office', 'Party', 'Everyday'];
+  const occasionGarments = useMemo(() => {
+    if (garmentOccasion === 'All') return genderGarments;
+    const textFor = (g: (typeof GARMENT_TEMPLATES)[number]) => `${g.name} ${g.categoryLabel} ${g.description}`.toLowerCase();
+    const matches: Record<string, (g: (typeof GARMENT_TEMPLATES)[number]) => boolean> = {
+      Wedding: (g) => /bridal|wedding|sherwani|lehenga|indo-western|formal suit|tuxedo/.test(textFor(g)),
+      Festive: (g) => /kurta|ethnic|sherwani|lehenga|choli|indo-western/.test(textFor(g)),
+      Office: (g) => /shirt|trouser|pant|blazer|suit|coat|formal/.test(textFor(g)),
+      Party: (g) => /party|dress|blazer|suit|sherwani|bridal|choli|indo-western/.test(textFor(g)),
+      Everyday: (g) => /casual|daily|everyday|shirt|pant|kurti|top/.test(textFor(g)),
+    };
+    const filtered = genderGarments.filter(matches[garmentOccasion]);
+    return filtered.length ? filtered : genderGarments;
+  }, [genderGarments, garmentOccasion]);
+  const visibleGarments = focusedOnly ? [selectedGarment] : occasionGarments;
 
   const [showAllVisualGuides, setShowAllVisualGuides] = useState(false);
 
@@ -309,9 +327,18 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
 
   useEffect(() => {
     if (!showAllStamp) return;
+    setGender('men');
+    setSelectedGarmentId('men-shirt');
     setFocusedOnly(false);
+    setGarmentOccasion('All');
     setActiveStep(1);
   }, [showAllStamp]);
+
+  useEffect(() => {
+    if (!homeVisitStamp) return;
+    setMeasurementMethod('online-in-house');
+    setActiveStep(4);
+  }, [homeVisitStamp]);
 
   useEffect(() => {
     if (preselectedProfile && isOwner) {
@@ -782,26 +809,23 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
   ];
 
   return (
-    <section id="tailoring-studio" className="border-t border-[#DCD6CC] bg-white py-16 lg:py-20">
+    <section id="tailoring-studio" className="scroll-mt-16 border-t border-[#DCD6CC] bg-white py-8 text-[#141916] lg:py-10">
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
         {/* Header & Men / Women / Kids Switch */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[#DCD6CC] pb-8 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#DCD6CC] pb-5 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
+            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#496851]">
               {t.studioEyebrow}
             </p>
             <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141916] sm:text-4xl [text-wrap:balance]">
               {t.studioTitle}
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#474D48]">
-              {t.studioDesc}
-            </p>
           </div>
 
         </div>
 
         {/* Guided Stepper Bar (Step 1 -> Step 5 Final) */}
-        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {STEPS.map((st) => {
             const isActive = activeStep === st.num;
             const isCompleted = activeStep > st.num;
@@ -841,7 +865,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
         </div>
 
         {/* Main 2-Column Studio Grid */}
-        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Interactive Guided Step Panel */}
           <div className="space-y-6 lg:col-span-8">
             {renderStepNav('top')}
@@ -909,6 +933,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                         onClick={() => {
                           setGender(g);
                           setFocusedOnly(false);
+                          setGarmentOccasion('All');
                         }}
                         className={`whitespace-nowrap shrink-0 rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
                           gender === g ? 'bg-[#1B271F] text-white' : 'text-[#474D48] hover:text-[#141916]'
@@ -919,6 +944,30 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {!focusedOnly && (
+                  <div className="mt-5 border-t border-[#DCD6CC] pt-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h4 className="text-sm font-semibold text-[#141916]">What would you like stitched?</h4>
+                        <p className="mt-0.5 text-xs text-[#59605A]">Filter by occasion, then choose an outfit to customize.</p>
+                      </div>
+                      <div className="flex max-w-full gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter outfits by occasion">
+                        {occasionFilters.map((occasion) => (
+                          <button
+                            key={occasion}
+                            type="button"
+                            aria-pressed={garmentOccasion === occasion}
+                            onClick={() => setGarmentOccasion(occasion)}
+                            className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${garmentOccasion === occasion ? 'border-[#1B271F] bg-[#1B271F] text-white' : 'border-[#DCD6CC] bg-white text-[#474D48] hover:border-[#1B271F]/50 hover:text-[#141916]'}`}
+                          >
+                            {occasion}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {focusedOnly && (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1B271F]/25 bg-white px-3.5 py-2.5 text-xs text-[#141916]">
@@ -935,7 +984,7 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                   </div>
                 )}
 
-                <div className={`mt-4 grid grid-cols-1 gap-3.5 ${focusedOnly ? 'sm:max-w-sm' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+                <div className={`mt-4 grid grid-cols-1 gap-4 ${focusedOnly ? 'sm:max-w-sm' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
                   {visibleGarments.map((garment) => {
                     const active = garment.id === selectedGarment.id;
                     return (
@@ -943,42 +992,28 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                         key={garment.id}
                         type="button"
                         onClick={() => setSelectedGarmentId(garment.id)}
-                        className={`group flex flex-col justify-between overflow-hidden rounded-xl border text-left transition-colors ${
+                        aria-pressed={active}
+                        className={`group flex flex-col justify-between overflow-hidden rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                           active
                             ? 'border-[#1B271F] bg-white ring-1 ring-[#1B271F]'
                             : 'border-[#DCD6CC] bg-white hover:border-[#BDBDB5]'
                         }`}
                       >
-                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#ECE8E2]">
-                          <FabricImage
-                            src={garment.imageUrl}
-                            alt={garment.name}
-                            swatchHex={garment.swatchHex || '#2D3035'}
-                            secondaryHex={garment.secondaryHex || '#182235'}
-                            pattern={garment.pattern || 'twill'}
-                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
-                          />
+                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#ECE8E2] transition-transform duration-300 group-hover:scale-[1.02]">
+                          <GarmentArtwork garment={garment} className="h-full w-full" />
                         </div>
                         <div className="flex w-full flex-1 flex-col justify-between p-4">
                           <div className="w-full">
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-[11px] font-medium text-[#59605A]">{garment.categoryLabel}</p>
                               {active && (
-                                <span className="h-2 w-2 rounded-full bg-[#1B271F]" aria-hidden="true" />
+                                <span className="rounded-full bg-[#1B271F] px-2 py-1 text-[10px] font-semibold text-white">Selected</span>
                               )}
                             </div>
                             <p className="mt-1 text-sm font-semibold text-[#141916]">{garment.name}</p>
                             <p className="mt-1.5 text-xs leading-relaxed text-[#59605A]">
                               {garment.description}
                             </p>
-                          </div>
-                          <div className="mt-3 flex items-center justify-between border-t border-[#ECE8E2] pt-2.5 text-xs">
-                            <span className="font-mono-tabular text-[#1B271F]">
-                              ~{garment.requiredMeters}m cloth
-                            </span>
-                            <span className="font-mono-tabular text-[#59605A]">
-                              ~{garment.estimatedDays} days
-                            </span>
                           </div>
                         </div>
                       </button>
@@ -1335,6 +1370,31 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                   Choose Home Visit or Shop Visit for your measurements, and pick your home or shop location on the map.
                 </p>
 
+                <div
+                  className="mt-3 inline-flex flex-wrap rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-1"
+                  role="tablist"
+                  aria-label="Men, Women or Kids for measurement"
+                >
+                  {(['men', 'women', 'kids'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      role="tab"
+                      aria-selected={gender === g}
+                      onClick={() => {
+                        setGender(g);
+                        setFocusedOnly(false);
+                        setGarmentOccasion('All');
+                      }}
+                      className={`whitespace-nowrap rounded-md px-4 py-2 text-xs font-semibold transition-colors ${
+                        gender === g ? 'bg-[#1B271F] text-white' : 'text-[#474D48] hover:text-[#141916]'
+                      }`}
+                    >
+                      {g === 'men' ? t.mensCustomTab : g === 'women' ? t.womensCustomTab : t.kidsCustomTab}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                   {[
                     {
@@ -1411,12 +1471,9 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                         <p className="text-xs font-semibold text-[#141916]">
                           Home Measurement Service ({audienceDisplay})
                         </p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[#474D48]">
-                          Our tailor (or female specialist) comes to your doorstep with measuring tape and cloth swatch books.
-                        </p>
                       </div>
                     </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="mb-1 block text-xs text-[#474D48]">Preferred Date</label>
                         <input
@@ -1438,20 +1495,6 @@ export const TailoringStudio: React.FC<TailoringStudioProps> = ({
                               {slot}
                             </option>
                           ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs text-[#474D48]">Who Should Visit?</label>
-                        <select
-                          value={tailorPreference}
-                          onChange={(e) =>
-                            setTailorPreference(e.target.value as 'master-cutter' | 'female-specialist' | 'any')
-                          }
-                          className="h-10 w-full rounded-lg border border-[#CEC7BA] bg-white px-3 text-xs focus:border-[#1B271F] focus:outline-none"
-                        >
-                          <option value="master-cutter">Senior Master Tailor</option>
-                          <option value="female-specialist">Female Tailor Specialist (Women &amp; Kids)</option>
-                          <option value="any">Any Available Tailor</option>
                         </select>
                       </div>
                     </div>

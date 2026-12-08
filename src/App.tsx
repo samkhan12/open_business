@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Globe, Home, MapPin, Menu, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, Globe, Home, MapPin, Menu, MessageCircle, PhoneCall, ShoppingBag, X } from 'lucide-react';
 import { AppointmentsAndDesk } from './components/AppointmentsAndDesk';
 import { BagDrawer } from './components/BagDrawer';
 import { ClothVault } from './components/ClothVault';
@@ -81,6 +81,7 @@ export function App() {
   const [assistantPreset, setAssistantPreset] = useState<AssistantStudioPreset | null>(null);
   // Bumped whenever the visitor wants the full studio (all outfits) instead of one pre-picked outfit
   const [studioShowAllStamp, setStudioShowAllStamp] = useState(0);
+  const [homeVisitStudioStamp, setHomeVisitStudioStamp] = useState(0);
   // Bumped when the visitor taps "Visit our shop Lucknow" so the booking desk switches to Shop Visit
   const [shopVisitStamp, setShopVisitStamp] = useState(0);
   // Set when the owner clicks an Order / Ref link in the ledger: the Design Studio reloads that saved request
@@ -289,6 +290,18 @@ export function App() {
     setPreselectedCategory(null);
     setStudioShowAllStamp(Date.now());
     setMobileMenuOpen(false);
+    window.setTimeout(() => {
+      document.getElementById('tailoring-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleHomeVisitStudio = () => {
+    setServiceMode('online-home');
+    setHomeVisitStudioStamp(Date.now());
+    setMobileMenuOpen(false);
+    window.setTimeout(() => {
+      document.getElementById('tailoring-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   const handleVisitShopLucknow = () => {
@@ -754,7 +767,6 @@ export function App() {
             aria-hidden="true"
             className="animate-atelier-sheen pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,rgba(197,165,114,0.16),transparent_60%)]"
           />
-          {/* fades the top of the hero out of the Imambara section above so there is no visible edge */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-24 bg-gradient-to-b from-[#111914] to-transparent"
@@ -763,7 +775,7 @@ export function App() {
           <div className="relative z-10 mx-auto max-w-[1280px] px-6 py-10 lg:px-8 lg:py-12">
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Frosted Savile Forest Glass Copy, Language Switcher & Service Mode Control */}
-              <div className="animate-hero-reveal flex flex-col justify-between rounded-xl border border-[#C5A572]/35 bg-[#1B271F]/62 p-6 text-[#F5F3F0] shadow-2xl backdrop-blur-[4px] sm:p-8 lg:col-span-6">
+              <div className="animate-hero-reveal flex flex-col justify-between rounded-3xl border border-[#C5A572]/35 bg-[#111914]/72 p-4 text-[#F5F3F0] shadow-[0_24px_70px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:p-6 lg:col-span-6 lg:p-8">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#E5C99B] [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]">
@@ -797,52 +809,72 @@ export function App() {
                   >
                     {t.heroTitle}
                   </h1>
-                  <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#F5F3F0]/90 [text-shadow:0_1px_8px_rgba(0,0,0,0.8)] sm:text-base">
-                    {t.heroSubtitle}
-                  </p>
-
-                  {/* Dual-Mode Service Switcher */}
-                  <div className="mt-6 rounded-xl border border-[#C5A572]/30 bg-[#111914]/55 p-4">
-                    <p className="text-xs font-semibold text-[#E5C99B]">{t.serviceModeTitle}</p>
-                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {/* Measurement and contact options */}
+                  <div className="mt-6 rounded-2xl border border-[#C5A572]/45 bg-[#111914]/78 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.32)] backdrop-blur-xl sm:p-5">
+                    <div className="mb-3 flex items-center gap-3">
+                      <span className="font-mono-tabular text-[10px] font-semibold tracking-[0.16em] text-[#E5C99B]">01 / VISIT</span>
+                      <span className="h-px w-8 bg-[#C5A572]/50" aria-hidden="true" />
+                      <p className="text-xs font-semibold text-[#F5F3F0]/85">{t.serviceModeTitle}</p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         type="button"
-                        onClick={() => setServiceMode('online-home')}
-                        className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                        onClick={handleHomeVisitStudio}
+                        aria-pressed={serviceMode === 'online-home'}
+                        className={`group flex min-h-[68px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-200 hover:border-[#E5C99B]/70 ${
                           serviceMode === 'online-home'
-                            ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F] shadow-xs'
-                            : 'border-white/25 bg-[#1B271F]/60 text-[#F5F3F0] hover:border-[#C5A572]/60 hover:bg-[#1B271F]'
+                            ? 'border-[#E5C99B] bg-[#E5C99B]/15 text-white'
+                            : 'border-white/20 bg-white/[0.03] text-white hover:bg-white/[0.07]'
                         }`}
                       >
-                        <Home className="h-4 w-4 shrink-0" />
-                        <span>{t.homeVisitBtn}</span>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${serviceMode === 'online-home' ? 'border-[#E5C99B]/60 bg-[#E5C99B] text-[#1B271F]' : 'border-white/20 bg-white/5 text-[#E5C99B] group-hover:border-[#E5C99B]/60'}`}>
+                          <Home className="h-4 w-4" />
+                        </span>
+                        <span className="text-xs font-semibold leading-snug">{t.homeVisitBtn}</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleVisitShopLucknow}
-                        className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                        aria-pressed={serviceMode === 'offline-centre'}
+                        className={`group flex min-h-[68px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-200 hover:border-[#E5C99B]/70 ${
                           serviceMode === 'offline-centre'
-                            ? 'border-[#C5A572] bg-[#F5F3F0] text-[#1B271F] shadow-xs'
-                            : 'border-white/25 bg-[#1B271F]/60 text-[#F5F3F0] hover:border-[#C5A572]/60 hover:bg-[#1B271F]'
+                            ? 'border-[#E5C99B] bg-[#E5C99B]/15 text-white'
+                            : 'border-white/20 bg-white/[0.03] text-white hover:bg-white/[0.07]'
                         }`}
                       >
-                        <MapPin className="h-4 w-4 shrink-0" />
-                        <span>{t.shopVisitBtn}</span>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${serviceMode === 'offline-centre' ? 'border-[#E5C99B]/60 bg-[#E5C99B] text-[#1B271F]' : 'border-white/20 bg-white/5 text-[#E5C99B] group-hover:border-[#E5C99B]/60'}`}>
+                          <MapPin className="h-4 w-4" />
+                        </span>
+                        <span className="text-xs font-semibold leading-snug">{t.shopVisitBtn}</span>
                       </button>
                     </div>
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F5F3F0]/85">
-                      <span>
-                        {serviceMode === 'online-home' ? t.homeVisitDesc : t.shopVisitDesc}
-                      </span>
+                    <div className="mt-3 grid grid-cols-1 items-center gap-2 text-xs text-[#F5F3F0]/90 sm:grid-cols-[minmax(0,1fr)_auto]" aria-live="polite">
                       <a
                         href={LUCKNOW_SHOP_DIRECTIONS_URL}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-[#E5C99B] underline decoration-[#C5A572]/60 underline-offset-2 hover:text-white"
+                        className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap font-semibold text-[#E5C99B] transition-colors hover:text-white sm:justify-self-end"
                       >
                         <MapPin className="h-3.5 w-3.5 shrink-0" />
-                        <span>Visit our shop Lucknow</span>
+                        <span>Shop directions</span>
                       </a>
+                    </div>
+                    <div className="mt-3 border-t border-white/15 pt-3">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-[#F5F3F0]/80">Prefer to talk or chat?</p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <a href="https://wa.me/917355993314" target="_blank" rel="noreferrer" className="inline-flex min-h-[54px] items-center gap-2.5 rounded-xl border border-white/20 bg-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-[#F5F3F0] transition-colors hover:border-[#E5C99B]/60 hover:bg-white/[0.1]">
+                        <MessageCircle className="h-4 w-4 text-[#E5C99B]" />
+                        <span className="flex min-w-0 flex-1 flex-col items-start">
+                          <span>Connect with a Designer</span>
+                        </span>
+                      </a>
+                      <a href="tel:+918853584405" className="inline-flex min-h-[54px] items-center gap-2.5 rounded-xl border border-white/20 bg-white/[0.06] px-3.5 py-2.5 text-[13px] font-semibold text-[#F5F3F0] transition-colors hover:border-[#E5C99B]/60 hover:bg-white/[0.1]">
+                        <PhoneCall className="h-4 w-4 text-[#E5C99B]" />
+                        <span className="flex min-w-0 flex-1 flex-col items-start">
+                          <span>Call with Master</span>
+                        </span>
+                      </a>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -857,7 +889,7 @@ export function App() {
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
-                    href="#cloth-vault"
+                    href="#cloth-category-gallery"
                     className="inline-flex items-center gap-2 rounded-lg border border-[#C5A572]/45 bg-[#111914]/55 px-5 py-3 text-sm font-semibold text-[#F5F3F0] transition-colors hover:border-[#C5A572] hover:bg-[#1B271F]/80"
                   >
                     <span>{t.ctaBrowseCloths}</span>
@@ -900,6 +932,7 @@ export function App() {
           preselectedProfile={preselectedProfile}
           assistantPreset={assistantPreset}
           showAllStamp={studioShowAllStamp}
+          homeVisitStamp={homeVisitStudioStamp}
           resumeRequest={resumeRequest}
           profiles={profiles}
           onAddTailoringToCart={handleAddTailoringToCart}
@@ -920,8 +953,8 @@ export function App() {
 
         {/* Section 3: Appointments & Offline Centre Desk (Ledger Tab is Owner Only) */}
         {loadingState ? (
-          <section className="border-t border-[#DCD6CC] bg-white py-16">
-            <div className="mx-auto max-w-[1280px] px-6 text-sm text-[#59605A] lg:px-8">
+          <section className="border-t border-[#DCD6CC] bg-white py-16 text-[#141916]">
+            <div className="mx-auto max-w-[1280px] px-6 text-sm text-[#474D48] lg:px-8">
               Loading tailoring desk...
             </div>
           </section>
