@@ -239,12 +239,12 @@ export const AppointmentsAndDesk: React.FC<AppointmentsAndDeskProps> = ({
   };
 
   return (
-    <section id="appointments-desk" className="border-t border-[#DCD6CC] bg-white py-16 lg:py-20">
+    <section id="appointments-desk" className="border-t border-[#DCD6CC] bg-white py-16 text-[#141916] lg:py-20">
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
         {/* Header */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[#DCD6CC] pb-8 lg:flex-row lg:items-end">
+          <div className="flex flex-col justify-between gap-6 border-b border-[#C5A572]/35 pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
+            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#496851]">
               {t.apptEyebrow}
             </p>
             <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141916] sm:text-4xl [text-wrap:balance]">

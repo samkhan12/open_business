@@ -3,10 +3,7 @@ import { Check, Minus, Plus, Ruler, Search, ShoppingBag, X } from 'lucide-react'
 import {
   FABRIC_CATALOG,
   GARMENT_TEMPLATES,
-  KIDS_FABRIC_GUIDE,
-  MENS_FABRIC_GUIDE,
   STYLE_CATEGORY_SHOWCASES,
-  WOMENS_FABRIC_GUIDE,
 } from '../data/catalog';
 import { getTranslations } from '../i18n/translations';
 import type {
@@ -49,7 +46,6 @@ export const ClothVault: React.FC<ClothVaultProps> = ({
   onCustomizeCategory,
 }) => {
   const t = getTranslations(lang);
-  const [guideAudience, setGuideAudience] = useState<AudienceGender>('men');
   const [activeCategory, setActiveCategory] = useState<'all' | FabricCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFabric, setSelectedFabric] = useState<FabricItem | null>(null);
@@ -100,19 +96,12 @@ export const ClothVault: React.FC<ClothVaultProps> = ({
     setModalQty(1);
   };
 
-  const guideItems =
-    guideAudience === 'men'
-      ? MENS_FABRIC_GUIDE
-      : guideAudience === 'women'
-        ? WOMENS_FABRIC_GUIDE
-        : KIDS_FABRIC_GUIDE;
-
   return (
-    <section id="cloth-vault" className="border-t border-[#DCD6CC] bg-[#F5F3F0] py-16 lg:py-20">
+    <section id="cloth-vault" className="border-t border-[#DCD6CC] bg-white py-16 text-[#141916] lg:py-20">
       <div className="mx-auto max-w-[1280px] px-6 lg:px-8">
         {/* Part A: 4 Main Style & Category Showcases */}
         <div className="border-b border-[#DCD6CC] pb-12">
-          <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
+          <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#496851]">
             {t.clothSectionEyebrow}
           </p>
           <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#141916] sm:text-4xl [text-wrap:balance]">
@@ -206,7 +195,7 @@ export const ClothVault: React.FC<ClothVaultProps> = ({
         <div id="cloth-category-gallery" className="mt-14 scroll-mt-20 border-b border-[#DCD6CC] pb-12">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
-              <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
+              <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#496851]">
                 Mens · Womens · Kids Category Gallery
               </p>
               <h3 className="font-display mt-1 text-2xl font-semibold text-[#141916] sm:text-3xl [text-wrap:balance]">
@@ -288,65 +277,10 @@ export const ClothVault: React.FC<ClothVaultProps> = ({
           </div>
         </div>
 
-        {/* Part C: Easy Fabric Index by Outfit (Men & Women) */}
-        <div className="mt-14 border-b border-[#DCD6CC] pb-12">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
-                {t.fabricIndexEyebrow}
-              </p>
-              <h3 className="font-display mt-1 text-2xl font-semibold text-[#141916] sm:text-3xl">
-                {t.fabricIndexTitle}
-              </h3>
-            </div>
-            <div className="inline-flex rounded-lg border border-[#DCD6CC] bg-[#ECE8E2] p-1 self-start">
-              <button
-                type="button"
-                onClick={() => setGuideAudience('men')}
-                className={`whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-semibold ${
-                  guideAudience === 'men' ? 'bg-[#1B271F] text-white' : 'text-[#474D48]'
-                }`}
-              >
-                {t.mensFabricsTab}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuideAudience('women')}
-                className={`whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-semibold ${
-                  guideAudience === 'women' ? 'bg-[#1B271F] text-white' : 'text-[#474D48]'
-                }`}
-              >
-                {t.womensFabricsTab}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuideAudience('kids')}
-                className={`whitespace-nowrap shrink-0 rounded-md px-3.5 py-1.5 text-xs font-semibold ${
-                  guideAudience === 'kids' ? 'bg-[#1B271F] text-white' : 'text-[#474D48]'
-                }`}
-              >
-                {t.kidsFabricsTab}
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {guideItems.map((entry) => (
-              <div key={entry.garment} className="rounded-xl border border-[#DCD6CC] bg-white p-5">
-                <h4 className="text-sm font-semibold text-[#141916]">{entry.garment}</h4>
-                <p className="mt-2 text-xs leading-relaxed text-[#1B271F]">
-                  {entry.fabrics.join(' · ')}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-[#59605A]">{entry.notes}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Part D: Cloth Samples Grid (Zero Prices — Samples Only) */}
+        {/* Part C: Cloth Samples Grid (Zero Prices — Samples Only) */}
         <div className="mt-14 flex flex-col justify-between gap-6 border-b border-[#DCD6CC] pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#59605A]">
+            <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#496851]">
               {t.sampleVaultEyebrow}
             </p>
             <h3 className="font-display mt-1 text-2xl font-semibold text-[#141916] sm:text-3xl">

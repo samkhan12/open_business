@@ -29,8 +29,6 @@ export interface TranslationBundle {
   serviceModeTitle: string;
   homeVisitBtn: string;
   shopVisitBtn: string;
-  homeVisitDesc: string;
-  shopVisitDesc: string;
   ctaStartDesign: string;
   ctaBrowseCloths: string;
 
@@ -76,7 +74,6 @@ export interface TranslationBundle {
 
   studioEyebrow: string;
   studioTitle: string;
-  studioDesc: string;
   mensCustomTab: string;
   womensCustomTab: string;
   kidsCustomTab: string;
@@ -143,10 +140,6 @@ const EN: TranslationBundle = {
   serviceModeTitle: 'How would you like to get measured?',
   homeVisitBtn: 'Home Visit (We Come to You)',
   shopVisitBtn: 'Visit Our Shop (Lucknow)',
-  homeVisitDesc:
-    'Our tailor (or female tailor specialist) comes to your home with cloth sample books and a measuring tape.',
-  shopVisitDesc:
-    'Visit Idrisian Bros at Dandaiya Bazaar, Lucknow to touch full cloth rolls and get measured in person.',
   ctaStartDesign: 'Design Your Outfit',
   ctaBrowseCloths: 'See Cloths & Styles',
 
@@ -195,8 +188,6 @@ const EN: TranslationBundle = {
 
   studioEyebrow: '01. Design & Custom Stitching Studio',
   studioTitle: 'Easy Step-by-Step Outfit Designer (Men, Women & Kids)',
-  studioDesc:
-    'Follow 5 easy steps: pick your outfit for Men, Women, or Kids, choose a cloth category (Cotton, Linen, Wool, Polyester, etc.), draw or upload your design idea, pin your visit on the map, and send your request.',
   mensCustomTab: 'For Men',
   womensCustomTab: 'For Women',
   kidsCustomTab: 'For Kids',
@@ -267,10 +258,6 @@ const HI: TranslationBundle = {
   serviceModeTitle: 'आप नाप कैसे देना चाहेंगे?',
   homeVisitBtn: 'होम विजिट (हम आपके घर आएंगे)',
   shopVisitBtn: 'हमारी दुकान पर आएं (लखनऊ)',
-  homeVisitDesc:
-    'हमारे मास्टर टेलर (या महिला टेलर विशेषज्ञ) कपड़े के सैंपल और इंची टेप लेकर आपके घर आएंगे।',
-  shopVisitDesc:
-    'डंडैया बाजार, शर्मा मार्केट, लखनऊ में इदरीसियन ब्रदर्स आकर कपड़े देखें और दुकान पर नाप दें।',
   ctaStartDesign: 'अपना कपड़ा डिज़ाइन करें',
   ctaBrowseCloths: 'कपड़े और स्टाइल देखें',
 
@@ -319,8 +306,6 @@ const HI: TranslationBundle = {
 
   studioEyebrow: '01. डिज़ाइन और कस्टम सिलाई स्टूडियो',
   studioTitle: 'स्टेप 1 से फाइनल स्टेप तक आसान डिज़ाइन (पुरुष, महिला और बच्चे)',
-  studioDesc:
-    'पुरुष, महिला या बच्चों के लिए पोशाक चुनें, कपड़ा श्रेणी (कॉटन, लिनन, पॉलिएस्टर, वूल) चुनें, अपना डिज़ाइन बनाएं या फोटो अपलोड करें, मैप पर लोकेशन पिन करें और भेजें।',
   mensCustomTab: 'पुरुषों के लिए',
   womensCustomTab: 'महिलाओं के लिए',
   kidsCustomTab: 'बच्चों के लिए',
@@ -391,10 +376,6 @@ const UR: TranslationBundle = {
   serviceModeTitle: 'آپ ناپ کیسے دینا پسند کریں گے؟',
   homeVisitBtn: 'ہوم وزٹ (ہم آپ کے گھر آئیں گے)',
   shopVisitBtn: 'ہماری دکان پر آئیں (لکھنؤ)',
-  homeVisitDesc:
-    'ہمارے ماسٹر ٹیلر (یا لیڈیز ٹیلر اسپیشلسٹ) کپڑوں کے سیمپل اور انچی ٹیپ لے کر آپ کے گھر آئیں گے۔',
-  shopVisitDesc:
-    'ڈنڈایا بازار، شرما مارکیٹ، لکھنؤ میں ادریسین برادرز آ کر اصل کپڑا دیکھیں اور ناپ دیں۔',
   ctaStartDesign: 'اپنا لباس ڈیزائن کریں',
   ctaBrowseCloths: 'کپڑے اور اسٹائل دیکھیں',
 
@@ -443,8 +424,6 @@ const UR: TranslationBundle = {
 
   studioEyebrow: '01. ڈیزائن اور کسٹم ٹیلرنگ اسٹوڈیو',
   studioTitle: 'قدم 1 سے آخری مرحلے تک آسان ڈیزائن (مرد، خواتین اور بچے)',
-  studioDesc:
-    'مرد، خواتین یا بچوں کے لیے لباس چنیں، کپڑے کی قسم چنیں، ڈیزائن بنائیں یا تصویر اپلوڈ کریں، میپ پر جگہ منتخب کریں اور درخواست بھیجیں۔',
   mensCustomTab: 'مردوں کے لیے',
   womensCustomTab: 'خواتین کے لیے',
   kidsCustomTab: 'بچوں کے لیے',
@@ -515,10 +494,6 @@ const AR: TranslationBundle = {
   serviceModeTitle: 'كيف تفضل أخذ المقاسات؟',
   homeVisitBtn: 'زيارة منزلية (نأتي إليك)',
   shopVisitBtn: 'زيارة المتجر (لكناو)',
-  homeVisitDesc:
-    'يزورك الخياط المختص (أو خياطة متخصصة للسيدات) في منزلك مع كتالوج الأقمشة وشريط القياس.',
-  shopVisitDesc:
-    'تفضل بزيارة إدريسيان بروس في داندايا بازار، شارما ماركت، لكناو لمعاينة الأقمشة وأخذ المقاس مباشرة.',
   ctaStartDesign: 'صمم ملابسك الآن',
   ctaBrowseCloths: 'تصفح الأقمشة والأنماط',
 
@@ -567,8 +542,6 @@ const AR: TranslationBundle = {
 
   studioEyebrow: '01. استوديو التصميم والتفصيل',
   studioTitle: 'صمم ملابسك خطوة بخطوة للرجال والنساء والأطفال',
-  studioDesc:
-    'اختر للرجال أو النساء أو الأطفال، ثم حدد فئة القماش (قطن، كتان، بوليستر، صوف)، ارسم فكرتك أو ارفع صورة، حدد موقعك على الخريطة وأرسل الطلب.',
   mensCustomTab: 'للرجال',
   womensCustomTab: 'للنساء',
   kidsCustomTab: 'للأطفال',

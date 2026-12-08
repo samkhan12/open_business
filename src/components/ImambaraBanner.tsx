@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { TypingTagline } from './TypingTagline';
+import { MagicStoryCopy, TypingTagline } from './TypingTagline';
 
 /**
  * "Our story" banner: the Lucknow Imambara line drawing, shown large, with the headline,
@@ -56,13 +56,15 @@ function CountUp({ to, decimals, suffix, runId, startDelayMs }: {
 }
 
 export function ImambaraBanner() {
-  const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
 
-  const [mode, setMode] = useState<Mode>('idle');
-  const [runId, setRunId] = useState(0);
+  // This banner opens directly below the sticky header, so make its text and
+  // achievement figures visible immediately instead of waiting for scroll IO.
+  const [mode, setMode] = useState<Mode>('in');
+  const [taglineComplete, setTaglineComplete] = useState(false);
+  const [runId, setRunId] = useState(1);
   const [ready, setReady] = useState(false);       // dust particles built
   const [fallback, setFallback] = useState(false); // show the plain image instead
 
@@ -245,25 +247,6 @@ export function ImambaraBanner() {
     };
   }, []);
 
-  /* ---------- start when scrolled into view ---------- */
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    if (!('IntersectionObserver' in window)) { setMode('in'); setRunId((n) => n + 1); return; }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setMode((m) => (m === 'idle' ? 'in' : m));
-          setRunId((n) => (n === 0 ? 1 : n));
-          io.disconnect();
-        }
-      },
-      { threshold: 0.25 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   /* ---------- drive the dust from the mode ---------- */
   useEffect(() => {
     if (!ready || fallback || mode === 'idle') return;
@@ -283,10 +266,9 @@ export function ImambaraBanner() {
 
   return (
     <section
-      ref={sectionRef}
       id="our-story"
       aria-label="Our story"
-      className={`${rootClass} relative isolate overflow-hidden pb-14 pt-10 text-[#F5F3F0] lg:pb-20 lg:pt-14`}
+      className={`${rootClass} relative isolate overflow-hidden pb-5 pt-7 text-[#F5F3F0] lg:pb-6 lg:pt-10`}
       // starts in the header's colour (#1B271F) and ends in the showroom section's colour (#111914),
       // so the page reads as one continuous scene from the header down into the next section
       style={{ background: 'linear-gradient(to bottom, #1B271F 0, #1B271F 62%, #111914 100%)' }}
@@ -302,12 +284,12 @@ export function ImambaraBanner() {
           Our story · Since 1960
         </p>
         <div className="story-fade mt-4" style={delay(0.15)}>
-          <TypingTagline align="center" />
+          <TypingTagline align="center" onComplete={() => setTaglineComplete(true)} />
         </div>
-        <p className="story-fade mx-auto mt-5 max-w-[46em] text-[15px] font-light leading-relaxed sm:text-lg" style={delay(0.9)}>
-          Idrisian Bros has been providing cloth and custom tailoring since 1960. Our craft is older than our shop:
-          it is a trade that has been in our family for generations.
-        </p>
+        <MagicStoryCopy
+          started={taglineComplete}
+          className="story-fade mx-auto mt-5 min-h-[4.5em] max-w-[46em] text-[15px] font-light leading-relaxed sm:text-lg"
+        />
       </header>
 
       {/* the drawing: wider than the page column, rises behind the paragraph, dissolves into the numbers */}
@@ -322,14 +304,14 @@ export function ImambaraBanner() {
         )}
       </div>
 
-      <div className="pointer-events-none relative z-10 mx-auto -mt-10 grid max-w-[1280px] grid-cols-2 gap-x-4 gap-y-9 px-6 text-center sm:-mt-16 lg:-mt-28 lg:grid-cols-4 lg:gap-6 lg:px-8">
+      <div className="pointer-events-none relative z-10 mx-auto -mt-16 grid max-w-[1280px] grid-cols-2 gap-x-4 gap-y-10 px-6 text-center sm:-mt-24 lg:-mt-40 lg:grid-cols-4 lg:gap-6 lg:px-8">
         {STATS.map((s, i) => (
           <div key={s.label} className="story-fade" style={delay(0.9 + i * 0.18)}>
             <div className="font-display text-4xl font-semibold tabular-nums text-[#F5F3F0] sm:text-5xl lg:text-6xl" aria-hidden="true">
               <CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} runId={runId} startDelayMs={900 + i * 180} />
             </div>
             <p className="sr-only">{fmt(s.to, s.decimals)}{s.suffix} {s.label}</p>
-            <p aria-hidden="true" className="mt-2 text-[11px] font-normal uppercase tracking-[0.12em] text-[#F5F3F0]/90 sm:text-sm">
+            <p aria-hidden="true" className="mx-auto mt-2 max-w-[15em] text-[11px] font-normal uppercase leading-snug tracking-[0.1em] text-[#F5F3F0]/90 sm:text-sm sm:tracking-[0.12em]">
               {s.label}
             </p>
           </div>
